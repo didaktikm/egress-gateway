@@ -40,3 +40,17 @@ jobs:
       - name: Molecule (Debian 12, Docker driver)
         run: molecule test
         working-directory: ansible/roles/egress
+
+  app-tests:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install app and test extras
+        run: pip install -e ".[test]"
+        working-directory: app
+      - name: pytest
+        run: pytest -q
+        working-directory: app
