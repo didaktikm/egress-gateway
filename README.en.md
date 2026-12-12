@@ -37,6 +37,22 @@ Infrastructure as code for a **Debian-based egress gateway**. Users of a corpora
 - **Single root**: everything the role installs or writes lives under `/opt/egress`. The only exceptions dictated by the OS are systemd units, one sysctl drop-in, and one `conf-file=` line in the system dnsmasq config.
 - **Optional release-2 components** (disabled by default): a reserve channel on Xray (VLESS + Reality) and a fixed-exit class on a dedicated node.
 
+## Admin web interface
+
+> Screenshots are a **mockup** with demo data. Addresses are from documentation ranges, and no real traffic is shown. The mockup shows the planned interface; the interface is not implemented in this repository yet.
+
+| | |
+|---|---|
+| [![Overview](docs/screenshots/01-overview.png)](docs/screenshots/01-overview.png) | **Overview.** Gateway status, current location, speed, 24-hour chart with the degradation zone, routing, and events. |
+| [![Locations](docs/screenshots/02-locations.png)](docs/screenshots/02-locations.png) | **Locations.** Location table with measurements, location pinning, manual switching. |
+| [![Direct domains](docs/screenshots/03-direct-domains.png)](docs/screenshots/03-direct-domains.png) | **Direct domains.** Domains that bypass the tunnel, applied to dnsmasq. |
+| [![Reports](docs/screenshots/04-reports.png)](docs/screenshots/04-reports.png) | **Problem reports.** Domains a client requested in the last 10 minutes. |
+| [![Settings](docs/screenshots/05-settings.png)](docs/screenshots/05-settings.png) | **Settings.** Switching thresholds, fail-open toggle, and version history. |
+| [![Audit](docs/screenshots/06-audit.png)](docs/screenshots/06-audit.png) | **Audit.** Log of administrator actions. |
+| [![Xray nodes](docs/screenshots/07-xray-nodes.png)](docs/screenshots/07-xray-nodes.png) | **Xray nodes.** Reserve VLESS + Reality nodes (release 2). |
+| [![VLESS configs](docs/screenshots/08-vless-config.png)](docs/screenshots/08-vless-config.png) | **VLESS configs.** Clients and `vless://` link import (release 2). |
+| [![Infrastructure](docs/screenshots/09-infra.png)](docs/screenshots/09-infra.png) | **Infrastructure.** OpenTofu plan and job queue (release 2). |
+
 ## Architecture
 
 ```
@@ -58,6 +74,7 @@ Startup order is enforced by systemd: `egress-ruleset` (nftables and routing) ru
 .
 ├── .github/workflows/egress-role.yml   CI: lint, syntax check, Molecule
 ├── LICENSE
+├── docs/screenshots/                   скриншоты интерфейса (макет)
 └── ansible/
     ├── ansible.cfg
     ├── site.yml                        playbook entry point

@@ -37,6 +37,22 @@
 - **Единый корень:** всё, что роль ставит и пишет, лежит в `/opt/egress`. Исключения диктует сама ОС: юниты systemd, один drop-in для sysctl и одна строка `conf-file=` в системной конфигурации dnsmasq.
 - **Необязательные компоненты второго релиза** (по умолчанию выключены): резервный канал на Xray (VLESS + Reality) и класс фиксированного выхода на отдельном узле.
 
+## Веб-интерфейс администратора
+
+> Скриншоты — **макет** с демонстрационными данными. Адреса из документационных диапазонов, реального трафика нет. Макет отражает запланированный интерфейс; в репозитории интерфейс пока не реализован.
+
+| | |
+|---|---|
+| [![Обзор](docs/screenshots/01-overview.png)](docs/screenshots/01-overview.png) | **Обзор.** Состояние шлюза, текущая локация, скорость, график за 24 часа с зоной деградации, маршрутизация и события. |
+| [![Локации](docs/screenshots/02-locations.png)](docs/screenshots/02-locations.png) | **Локации.** Таблица локаций с замерами, закрепление локации, ручное переключение. |
+| [![Прямые домены](docs/screenshots/03-direct-domains.png)](docs/screenshots/03-direct-domains.png) | **Прямые домены.** Список доменов, которые идут мимо туннеля, с применением к dnsmasq. |
+| [![Отчёты](docs/screenshots/04-reports.png)](docs/screenshots/04-reports.png) | **Отчёты о проблемах.** Домены, которые запрашивал клиент за последние 10 минут. |
+| [![Настройки](docs/screenshots/05-settings.png)](docs/screenshots/05-settings.png) | **Настройки.** Пороги переключения, переключатель fail-open и история версий. |
+| [![Аудит](docs/screenshots/06-audit.png)](docs/screenshots/06-audit.png) | **Аудит.** Журнал действий администраторов. |
+| [![Узлы Xray](docs/screenshots/07-xray-nodes.png)](docs/screenshots/07-xray-nodes.png) | **Узлы Xray.** Резервные узлы VLESS + Reality (второй релиз). |
+| [![Конфиги VLESS](docs/screenshots/08-vless-config.png)](docs/screenshots/08-vless-config.png) | **Конфиги VLESS.** Клиенты и импорт ссылок `vless://` (второй релиз). |
+| [![Инфраструктура](docs/screenshots/09-infra.png)](docs/screenshots/09-infra.png) | **Инфраструктура.** План OpenTofu и очередь заданий (второй релиз). |
+
 ## Архитектура
 
 ```
@@ -58,6 +74,7 @@
 .
 ├── .github/workflows/egress-role.yml   CI: линтер, проверка синтаксиса, Molecule
 ├── LICENSE
+├── docs/screenshots/                   скриншоты интерфейса (макет)
 └── ansible/
     ├── ansible.cfg
     ├── site.yml                        точка входа плейбука
