@@ -49,13 +49,25 @@
 - name: Собрать состояние сервисов
   ansible.builtin.service_facts:
 
+- name: Диагностика: статус ruleset и dnsmasq
+  ansible.builtin.command: systemctl status egress-ruleset dnsmasq --no-pager -l
+  register: egress_status_dump
+  changed_when: false
+  failed_when: false
+
+- name: Вывести статус сервисов
+  ansible.builtin.debug:
+    var: egress_status_dump.stdout_lines
+
 - name: Ruleset и dnsmasq активны
   ansible.builtin.assert:
     that:
       # oneshot с RemainAfterExit=yes после успешного запуска имеет состояние 'exited'
       - ansible_facts.services['egress-ruleset.service'].state in ['exited', 'active', 'running']
       - ansible_facts.services['dnsmasq.service'].state == 'running'
-    fail_msg: "egress-ruleset или dnsmasq не активны"
+    fail_msg: >-
+      egress-ruleset={{ ansible_facts.services['egress-ruleset.service'].state | default('нет данных') }},
+      dnsmasq={{ ansible_facts.services['dnsmasq.service'].state | default('нет данных') }}
 
 - name: Приложение отвечает (только когда выложено)
   when: egress_app_present | bool and egress_ui_enabled | bool
