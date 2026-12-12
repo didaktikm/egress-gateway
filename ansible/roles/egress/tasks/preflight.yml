@@ -22,7 +22,7 @@
   ansible.builtin.assert:
     that:
       - egress_adguard_version | length > 0
-      - egress_adguard_sha256 | length == 64
+      - egress_adguard_sha256[ansible_facts['architecture']] | default('') | length == 64
       - egress_xray_sha256 | length == 64 or not egress_xray_enabled
-    fail_msg: "Задайте egress_adguard_version и суммы в vault.yml (vault_adguard_sha256, vault_xray_sha256)"
+    fail_msg: "Задайте egress_adguard_version и sha256 архива для вашей архитектуры в inventories (egress_adguard_sha256)"
   when: egress_download_binaries | bool

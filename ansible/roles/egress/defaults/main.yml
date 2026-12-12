@@ -61,7 +61,8 @@ egress_metrics_port: 9101
 egress_ui_port: 8080                  # слушает только 127.0.0.1, наружу через reverse proxy
 
 # ---- Значения, которые должны прийти из vault / inventory ----
-egress_adguard_sha256: "{{ vault_adguard_sha256 | default('') }}"
+# Контрольные суммы архивов AdGuard CLI по архитектуре (ключи как в ansible_facts.architecture)
+egress_adguard_sha256: {}
 egress_xray_sha256: "{{ vault_xray_sha256 | default('') }}"
 egress_oidc_client_secret: "{{ vault_oidc_client_secret | default('') }}"
 egress_session_secret: "{{ vault_session_secret | default('') }}"

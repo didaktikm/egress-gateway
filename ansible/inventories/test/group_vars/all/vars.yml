@@ -1,7 +1,10 @@
 ---
 # Значения стенда. Секреты здесь не хранятся: см. vault.yml.example.
 
-egress_adguard_version: ""              # ОБЯЗАТЕЛЬНО: зафиксировать версию из релизов AdGuardVPNCLI (тег vX.Y.Z)
+egress_adguard_version: "1.8.3"        # последний стабильный тег AdGuardVPNCLI (v1.8.3); проверено по репозиторию
+egress_adguard_sha256:                 # sha256 архивов релиза v1.8.3, посчитано из скачанных архивов
+  x86_64: "00722863c705ba6e0dff0533bcab693561423987f3db6dcd78d16b76fff70a3c"
+  aarch64: "f39d7eec102ac1bfada80a2cb6453a507d7a7a381af09ef0fb62ea6fa88374aa"
 egress_xray_version: "v25.1.1"           # зафиксированная версия Xray-core, уточнить при спайке
 egress_pip_index_url: "https://pypi.corp.example/simple"   # внутреннее зеркало PyPI
 

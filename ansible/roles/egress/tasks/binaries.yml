@@ -5,7 +5,7 @@
       https://github.com/AdguardTeam/AdGuardVPNCLI/releases/download/v{{ egress_adguard_version }}/
       adguardvpn-cli-{{ egress_adguard_version }}-linux-{{ ansible_facts['architecture'] }}.tar.gz
     dest: "{{ egress_tmp_dir }}/adguardvpn-cli.tar.gz"
-    checksum: "sha256:{{ egress_adguard_sha256 }}"
+    checksum: "sha256:{{ egress_adguard_sha256[ansible_facts['architecture']] }}"
     mode: "0644"
 
 - name: Распаковать AdGuard VPN CLI во временный каталог

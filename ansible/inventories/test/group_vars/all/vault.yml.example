@@ -1,7 +1,6 @@
 ---
 # Скопировать в vault.yml и зашифровать: ansible-vault encrypt vault.yml
 # Значения ниже — примеры, не настоящие.
-vault_adguard_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
 vault_xray_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
 vault_oidc_client_secret: "change-me"
 vault_session_secret: "change-me-too"
