@@ -49,7 +49,7 @@
 - name: Собрать состояние сервисов
   ansible.builtin.service_facts:
 
-- name: Диагностика: статус ruleset и dnsmasq
+- name: "Диагностика: статус ruleset и dnsmasq"
   ansible.builtin.command: systemctl status egress-ruleset dnsmasq --no-pager -l
   register: egress_status_dump
   changed_when: false
