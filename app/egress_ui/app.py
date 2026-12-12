@@ -184,7 +184,8 @@ def create_app(store: Store | None = None) -> FastAPI:
         st: Store = app.state.store
         if range not in ("24h", "7d", "30d"):
             range = "24h"
-        sc = chart.build(st.speed_series(range), st.settings["min_mbps"], st.switch_at)
+        series = st.speed_series(range)
+        sc = chart.build(series, st.settings["min_mbps"], st.switch_at) if len(series) >= 2 else None
         since = (st.now() - st.switch_at).total_seconds()
         return render(request, "overview", "overview.html", chart=sc, range=range,
                       since=_duration(since), events=st.events[:5])

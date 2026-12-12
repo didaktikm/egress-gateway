@@ -42,7 +42,7 @@ def test_add_domain_applies_new_list_version(client):
     assert r.status_code == 303 and "ok=" in r.headers["location"]
     page = client.get("/domains").text
     assert "example-bank.com" in page and "Из отчёта #42" in page and "v28" in page
-    assert "server=/example-bank.com/#" in client.get("/domains/direct-domains.conf").text
+    assert "nftset=/example-bank.com/4#inet#egress#direct_dyn4" in client.get("/domains/direct-domains.conf").text
 
 
 def test_preview_does_not_change_list(client):

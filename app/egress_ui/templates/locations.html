@@ -15,9 +15,9 @@
       {%- set status = st.location_status(loc) %}
       <tr class="{{ 'current' if status == 'current' }}">
         <td><b class="name">{{ loc.name }}</b> <span class="cc">{{ loc.cc }}</span></td>
-        <td>{{ loc.ping_ms }} мс</td>
+        <td>{{ (loc.ping_ms ~ ' мс') if loc.ping_ms else '—' }}</td>
         <td>{{ (loc.speed_mbps ~ ' Мбит/с') if loc.speed_mbps else '—' }}</td>
-        <td>{{ loc.uptime_pct|num }} %</td>
+        <td>{{ (loc.uptime_pct|num ~ ' %') if loc.uptime_pct else '—' }}</td>
         <td>
           {%- if status == 'current' %}<span class="tag orange">Текущая</span>
           {%- elif status == 'blacklisted' %}<span class="tag red">Чёрный список · до {{ loc.blacklisted_until.strftime('%H:%M') }}</span>

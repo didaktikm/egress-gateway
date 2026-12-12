@@ -2,6 +2,9 @@
 {% block content %}
 {%- set v = st.vless %}
 {% include "_r2.html" %}
+{%- if not v %}
+<div class="page-head"><div><h1>Конфиги и клиенты VLESS</h1><p class="lead">Узлы Xray на этом шлюзе ещё не настроены.</p></div></div>
+{%- else %}
 <div class="page-head">
   <div><h1>Конфиги и клиенты VLESS</h1><p class="lead">Параметры Reality для узла и клиенты (UUID). Изменения проверяются <span class="mono">xray -test</span> и применяются на узле.</p></div>
   <span class="tag blue">Узел: {{ v.node }}</span>
@@ -60,4 +63,5 @@
     <div class="note">{{ icon('alert') }}<span>Клиенты VLESS — только шлюз и тестовые устройства администраторов. Сотрудники выходят в интернет через корпоративный VPN и шлюз.</span></div>
   </div>
 </div>
+{%- endif %}
 {% endblock %}

@@ -19,18 +19,26 @@
   <div class="card kpi">
     <div class="kpi-label">Локация</div>
     <div class="kpi-value">{{ st.current }} <small>{{ st.current_location.cc }}</small></div>
-    <div class="kpi-sub">exit IP <span class="mono">{{ st.gateway_ip }}</span></div>
+    {%- if st.gateway_ip %}<div class="kpi-sub">exit IP <span class="mono">{{ st.gateway_ip }}</span></div>{% endif %}
   </div>
   <div class="card kpi">
     <div class="kpi-label">Скорость, последняя проба</div>
+    {%- if st.last_probe.mbps is not none and st.last_probe.mbps is defined %}
     <div class="kpi-value">{{ st.last_probe.mbps }} <small>Мбит/с</small></div>
+    {%- if st.last_probe.median_7d %}
     {%- set delta = st.last_probe.mbps - st.last_probe.median_7d %}
     <div class="kpi-sub"><span class="{{ 'up' if delta >= 0 else 'down' }}">{{ '▲' if delta >= 0 else '▼' }} {{ delta|abs }}</span> к медиане {{ st.current }} за 7 дней</div>
+    {%- endif %}
+    {%- else %}
+    <div class="kpi-value">—</div><div class="kpi-sub">проб ещё не было</div>
+    {%- endif %}
   </div>
   <div class="card kpi">
     <div class="kpi-label">Аптайм, 30 дней</div>
-    <div class="kpi-value">{{ st.uptime_30d|num }} <small>%</small></div>
-    <div class="kpi-sub">RTT {{ st.last_probe.rtt_ms }} мс · потери {{ st.last_probe.loss_pct|num }} %</div>
+    <div class="kpi-value">{% if st.uptime_30d is not none %}{{ st.uptime_30d|num }} <small>%</small>{% else %}—{% endif %}</div>
+    {%- if st.last_probe.rtt_ms is defined and st.last_probe.rtt_ms is not none %}
+    <div class="kpi-sub">RTT {{ st.last_probe.rtt_ms }} мс · потери {{ (st.last_probe.loss_pct or 0)|num }} %</div>
+    {%- endif %}
   </div>
 </div>
 
@@ -44,6 +52,7 @@
         {%- endfor %}
       </div>
     </div>
+    {%- if chart %}
     <svg class="chart" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="Скорость туннеля">
       <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4df5" stop-opacity=".16"/><stop offset="1" stop-color="#3d4df5" stop-opacity=".03"/></linearGradient></defs>
       {%- for y, v in chart.grid %}
@@ -64,6 +73,9 @@
       <text x="{{ x }}" y="{{ chart.top + chart.plot_h + 20 }}" class="axis" text-anchor="{{ 'start' if loop.first else ('end' if loop.last else 'middle') }}">{{ label }}</text>
       {%- endfor %}
     </svg>
+    {%- else %}
+    <p class="muted empty">Данных о пробах за этот период пока нет.</p>
+    {%- endif %}
     <div class="legend">
       <span><i class="lg-line"></i>Скорость, Мбит/с</span>
       <span><i class="lg-thr"></i>Порог {{ st.settings.min_mbps }} Мбит/с</span>
@@ -73,6 +85,7 @@
 
   <section class="card pad">
     <div class="card-head"><h2>Маршрутизация <span class="sub">трафик за 24 ч</span></h2></div>
+    {%- if not st.routing %}<p class="muted">Статистика трафика пока не собирается.</p>{% endif %}
     <div class="stack">
       {%- for key, label, pct in st.routing %}<i class="seg-{{ key }}" style="width: {{ pct }}%"></i>{% endfor %}
     </div>
