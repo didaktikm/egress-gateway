@@ -9,9 +9,19 @@
     name: "{{ egress_apt_packages }}"
     state: present
 
-- name: Отключить systemd-resolved на 53 порту (dnsmasq слушает на шлюзе)
-  ansible.builtin.lineinfile:
-    path: /etc/systemd/resolved.conf
-    regexp: '^#?DNSStubListener='
-    line: 'DNSStubListener=no'
+- name: Каталог drop-in для systemd-resolved
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Отключить stub-резолвер systemd-resolved на 53 порту (dnsmasq слушает на шлюзе)
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/90-egress.conf
+    content: "[Resolve]\nDNSStubListener=no\n"
+    owner: root
+    group: root
+    mode: "0644"
   notify: Reload systemd
