@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Прямые домены</h1><p class="lead">Домены вне зон .ru, .рф, .su, которые нужно выпускать напрямую. Зоны .ru, .рф, .su идут напрямую всегда.</p></div>
+  <div class="actions">
+    <a class="btn" href="/domains?versions=1#versions">История версий</a>
+    <a class="btn primary" href="#new-domain" data-focus="domain">{{ icon('plus') }} Добавить домен</a>
+  </div>
+</div>
+
+<section class="card pad" id="new-domain">
+  <div class="card-head"><h2>Новый домен <span class="sub">вместе с поддоменами · IDN конвертируется в punycode</span></h2></div>
+  <form method="post" action="/domains/add" class="inline-form">
+    <input class="input grow" id="domain" name="domain" placeholder="example-bank.com" value="{{ new_domain }}" required autocomplete="off">
+    <input class="input mid" name="comment" placeholder="из отчёта #42" value="{{ new_comment }}">
+    <button class="btn" name="op" value="preview">Предпросмотр</button>
+    <button class="btn primary" name="op" value="add">Добавить и применить</button>
+  </form>
+  {%- if preview %}<div class="note ok">{{ icon('alert') }}<span>{{ preview }}</span></div>{% endif %}
+  <div class="note">{{ icon('alert') }}<span>Перезапуск dnsmasq займёт около 2 с. Правило сработает после повторного DNS-запроса клиента; адреса из набора удаляются через 24 ч без обновления.</span></div>
+</section>
+
+{%- if show_versions %}
+<section class="card pad" id="versions">
+  <div class="card-head"><h2>История версий <span class="sub">текущая v{{ st.domains_version }} · применена {{ ago(st.domains_applied) }}</span></h2><a class="link" href="/domains/direct-domains.conf">direct-domains.conf →</a></div>
+  <table class="table compact">
+    <thead><tr><th>Время</th><th>Администратор</th><th>Действие</th><th>Домен</th></tr></thead>
+    <tbody>
+    {%- for a in st.audit if 'домен' in a.action %}
+    <tr><td>{{ a.ts.strftime('%d.%m %H:%M') }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td class="mono">{{ a.obj }}</td></tr>
+    {%- else %}<tr><td colspan="4" class="muted">Изменений нет.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{%- endif %}
+
+{%- if hist %}
+<section class="card pad" id="history">
+  <div class="card-head"><h2>История <span class="sub mono">{{ hist[0].name }}</span></h2><a class="link" href="/domains">Закрыть</a></div>
+  <ul class="events">
+    <li><time>{{ hist[0].added.strftime('%d.%m %H:%M') }}</time><div><div class="ev-title">Добавлен</div><div class="ev-detail">{{ hist[0].author }} · {{ 'вручную' if hist[0].source == 'manual' else 'из отчёта #' ~ hist[0].report_id }}</div></div></li>
+    {%- for a in hist[1] %}
+    <li><time>{{ a.ts.strftime('%d.%m %H:%M') }}</time><div><div class="ev-title">{{ a.action }}</div><div class="ev-detail">{{ a.actor }} · {{ a.result }}</div></div></li>
+    {%- endfor %}
+  </ul>
+</section>
+{%- endif %}
+
+<section class="card table-card">
+  <form class="toolbar" method="get" action="/domains">
+    <input class="input search" name="q" value="{{ q }}" placeholder="Поиск по домену" data-filter="#domain-rows">
+    <input type="hidden" name="source" value="{{ source }}">
+    <a class="chip{% if source == 'all' %} on{% endif %}" href="/domains?source=all&q={{ q|urlencode }}">Все · {{ counts.all }}</a>
+    <a class="chip{% if source == 'manual' %} on{% endif %}" href="/domains?source=manual&q={{ q|urlencode }}">Вручную · {{ counts.manual }}</a>
+    <a class="chip{% if source == 'report' %} on{% endif %}" href="/domains?source=report&q={{ q|urlencode }}">Из отчётов · {{ counts.report }}</a>
+    <span class="muted push">Версия списка v{{ st.domains_version }} · применена {{ ago(st.domains_applied) }}</span>
+  </form>
+  <table class="table">
+    <thead><tr><th>Домен</th><th>Источник</th><th>Добавлен</th><th>Автор</th><th>Активен</th><th class="right">Действия</th></tr></thead>
+    <tbody id="domain-rows">
+    {%- for d in rows %}
+    <tr data-name="{{ d.name }}">
+      <td class="mono">{{ d.name }}</td>
+      <td>{% if d.report_id %}<a class="tag orange" href="/reports#r{{ d.report_id }}">Из отчёта #{{ d.report_id }}</a>{% else %}<span class="tag gray">Вручную</span>{% endif %}</td>
+      <td>{{ d.added.strftime('%d.%m %H:%M') }}</td>
+      <td>{{ d.author }}</td>
+      <td>
+        <form method="post" action="/domains/{{ d.id }}/toggle">
+          <button class="switch{% if d.active %} on{% endif %}" role="switch" aria-checked="{{ 'true' if d.active else 'false' }}" aria-label="Активен: {{ d.name }}"><i></i></button>
+        </form>
+      </td>
+      <td class="right"><div class="row-actions">
+        <a class="btn sm" href="/domains?history={{ d.id }}#history">История</a>
+        <form method="post" action="/domains/{{ d.id }}/delete" data-confirm="Удалить {{ d.name }} из прямого списка?"><button class="btn sm danger">Удалить</button></form>
+      </div></td>
+    </tr>
+    {%- else %}
+    <tr><td colspan="6" class="muted empty">Доменов не найдено.</td></tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

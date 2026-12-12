@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Обзор</h1><p class="lead">Текущее состояние туннеля и маршрутизации</p></div>
+  <div class="actions">
+    <form method="post" action="/actions/restart-client" data-confirm="Перезапустить клиент AdGuard VPN? Открытые сессии будут прерваны.">
+      <button class="btn">{{ icon('refresh') }} Перезапустить клиент</button>
+    </form>
+    <a class="btn primary" href="/locations">{{ icon('arrow') }} Сменить локацию</a>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="card kpi hero">
+    <div class="kpi-top"><span>Состояние</span><span class="hero-badge">UP</span></div>
+    <div class="kpi-value">{{ since }}</div>
+    <div class="kpi-sub">с переключения {{ st.switch_from }} → {{ st.current }} в {{ st.switch_at.strftime('%H:%M') }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="kpi-label">Локация</div>
+    <div class="kpi-value">{{ st.current }} <small>{{ st.current_location.cc }}</small></div>
+    {%- if st.gateway_ip %}<div class="kpi-sub">exit IP <span class="mono">{{ st.gateway_ip }}</span></div>{% endif %}
+  </div>
+  <div class="card kpi">
+    <div class="kpi-label">Скорость, последняя проба</div>
+    {%- if st.last_probe.mbps is not none and st.last_probe.mbps is defined %}
+    <div class="kpi-value">{{ st.last_probe.mbps }} <small>Мбит/с</small></div>
+    {%- if st.last_probe.median_7d %}
+    {%- set delta = st.last_probe.mbps - st.last_probe.median_7d %}
+    <div class="kpi-sub"><span class="{{ 'up' if delta >= 0 else 'down' }}">{{ '▲' if delta >= 0 else '▼' }} {{ delta|abs }}</span> к медиане {{ st.current }} за 7 дней</div>
+    {%- endif %}
+    {%- else %}
+    <div class="kpi-value">—</div><div class="kpi-sub">проб ещё не было</div>
+    {%- endif %}
+  </div>
+  <div class="card kpi">
+    <div class="kpi-label">Аптайм, 30 дней</div>
+    <div class="kpi-value">{% if st.uptime_30d is not none %}{{ st.uptime_30d|num }} <small>%</small>{% else %}—{% endif %}</div>
+    {%- if st.last_probe.rtt_ms is defined and st.last_probe.rtt_ms is not none %}
+    <div class="kpi-sub">RTT {{ st.last_probe.rtt_ms }} мс · потери {{ (st.last_probe.loss_pct or 0)|num }} %</div>
+    {%- endif %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card pad">
+    <div class="card-head">
+      <h2>Скорость за {{ {'24h': '24 ч', '7d': '7 д', '30d': '30 д'}[range] }} <span class="sub">текущий туннель · проба каждые 5 мин</span></h2>
+      <div class="seg">
+        {%- for r, label in [('24h', '24 ч'), ('7d', '7 д'), ('30d', '30 д')] %}
+        <a class="chip{% if r == range %} on{% endif %}" href="/?range={{ r }}">{{ label }}</a>
+        {%- endfor %}
+      </div>
+    </div>
+    {%- if chart %}
+    <svg class="chart" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="Скорость туннеля">
+      <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4df5" stop-opacity=".16"/><stop offset="1" stop-color="#3d4df5" stop-opacity=".03"/></linearGradient></defs>
+      {%- for y, v in chart.grid %}
+      <line x1="{{ chart.left }}" x2="{{ chart.left + chart.plot_w }}" y1="{{ y }}" y2="{{ y }}" class="grid"/>
+      <text x="{{ chart.left - 8 }}" y="{{ y + 4 }}" class="axis" text-anchor="end">{{ v }}</text>
+      {%- endfor %}
+      {%- for x, w in chart.degraded %}
+      <rect x="{{ x }}" y="{{ chart.top }}" width="{{ [w, 4]|max }}" height="{{ chart.plot_h }}" class="degraded"/>
+      {%- endfor %}
+      <path d="{{ chart.area }}" fill="url(#fill)"/>
+      <line x1="{{ chart.left }}" x2="{{ chart.left + chart.plot_w }}" y1="{{ chart.threshold_y }}" y2="{{ chart.threshold_y }}" class="threshold"/>
+      <path d="{{ chart.line }}" class="line"/>
+      {%- if chart.switch_x %}
+      <line x1="{{ chart.switch_x }}" x2="{{ chart.switch_x }}" y1="{{ chart.top }}" y2="{{ chart.top + chart.plot_h }}" class="switch"/>
+      <text x="{{ chart.switch_x - 6 }}" y="{{ chart.top + 14 }}" class="switch-label" text-anchor="end">переключение {{ st.switch_from }} → {{ st.current }}</text>
+      {%- endif %}
+      {%- for x, label in chart.xlabels %}
+      <text x="{{ x }}" y="{{ chart.top + chart.plot_h + 20 }}" class="axis" text-anchor="{{ 'start' if loop.first else ('end' if loop.last else 'middle') }}">{{ label }}</text>
+      {%- endfor %}
+    </svg>
+    {%- else %}
+    <p class="muted empty">Данных о пробах за этот период пока нет.</p>
+    {%- endif %}
+    <div class="legend">
+      <span><i class="lg-line"></i>Скорость, Мбит/с</span>
+      <span><i class="lg-thr"></i>Порог {{ st.settings.min_mbps }} Мбит/с</span>
+      <span><i class="lg-deg"></i>Деградация</span>
+    </div>
+  </section>
+
+  <section class="card pad">
+    <div class="card-head"><h2>Маршрутизация <span class="sub">трафик за 24 ч</span></h2></div>
+    {%- if not st.routing %}<p class="muted">Статистика трафика пока не собирается.</p>{% endif %}
+    <div class="stack">
+      {%- for key, label, pct in st.routing %}<i class="seg-{{ key }}" style="width: {{ pct }}%"></i>{% endfor %}
+    </div>
+    <ul class="routes">
+      {%- for key, label, pct in st.routing %}
+      <li><i class="dot seg-{{ key }}"></i>{{ label }}<b>{{ pct }} %</b></li>
+      {%- endfor %}
+    </ul>
+    <hr>
+    <ul class="rates">
+      {%- for iface, down, up in st.rates %}
+      <li>Сейчас, {{ iface }}<b class="mono">↓ {{ down }} Мбит/с · ↑ {{ up }} Мбит/с</b></li>
+      {%- endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="card pad">
+  <div class="card-head">
+    <h2>События <span class="sub">последние 24 ч</span></h2>
+    <a class="link" href="/audit">Все события →</a>
+  </div>
+  <ul class="events">
+    {%- for e in events %}
+    <li>
+      <time>{{ ago(e.ts) }}</time>
+      <div><div class="ev-title"><i class="dot {{ e.level }}"></i>{{ e.title }}</div><div class="ev-detail">{{ e.detail }}</div></div>
+    </li>
+    {%- endfor %}
+  </ul>
+</section>
+{% endblock %}

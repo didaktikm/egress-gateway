@@ -26,6 +26,13 @@ switching:
   failed_retry: 15m
 pin:
   max_duration: 24h
+dns:
+  direct_upstream: "{{ egress_dns_ru_upstream }}"   # прямые домены резолвятся мимо туннеля
+commands:
+  dnsmasq_test: [dnsmasq, --test]
+  dnsmasq_restart: [systemctl, restart, dnsmasq]
+  tunnel_connect: ["{{ egress_bin_dir }}/adguardvpn-cli", connect, -l, "{location}"]
+  tunnel_disconnect: ["{{ egress_bin_dir }}/adguardvpn-cli", disconnect]
 paths:
   state_dir: {{ egress_state_dir }}
   socket: {{ egress_socket_path }}

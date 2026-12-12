@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+{%- set v = st.vless %}
+{% include "_r2.html" %}
+{%- if not v %}
+<div class="page-head"><div><h1>Конфиги и клиенты VLESS</h1><p class="lead">Узлы Xray на этом шлюзе ещё не настроены.</p></div></div>
+{%- else %}
+<div class="page-head">
+  <div><h1>Конфиги и клиенты VLESS</h1><p class="lead">Параметры Reality для узла и клиенты (UUID). Изменения проверяются <span class="mono">xray -test</span> и применяются на узле.</p></div>
+  <span class="tag blue">Узел: {{ v.node }}</span>
+</div>
+<div class="grid-side">
+  <div class="main-col">
+    <section class="card pad">
+      <div class="card-head"><h2>Inbound · VLESS · TCP · Reality</h2><span class="muted">конфиг v{{ v.version }} · применён {{ v.applied.strftime('%d.%m %H:%M') }}</span></div>
+      <div class="fields">
+        <label class="field"><span class="field-label">Порт</span><input class="input" value="{{ v.port }}"></label>
+        <label class="field"><span class="field-label">Flow</span><input class="input" value="{{ v.flow }}"></label>
+        <label class="field"><span class="field-label">Fingerprint клиента</span><input class="input" value="{{ v.fp }}"></label>
+        <label class="field"><span class="field-label">Target (dest)</span><input class="input" value="{{ v.dest }}"><span class="hint">TLS 1.3 и HTTP/2 проверены</span></label>
+        <label class="field"><span class="field-label">serverNames</span><input class="input" value="{{ v.sni }}"></label>
+        <label class="field"><span class="field-label">shortIds</span><input class="input" value="{{ v.short_id }}"></label>
+        <label class="field span2"><span class="field-label">Публичный ключ X25519</span><input class="input" value="{{ v.pubkey }} (закрытый ключ хранится только в секретах)" readonly></label>
+        <div class="field"><span class="field-label">&nbsp;</span><button class="btn block" data-r2>Новая пара ключей</button></div>
+      </div>
+      <div class="row-actions right">
+        <button class="btn" data-r2>Проверить target</button>
+        <button class="btn" data-r2>Дифф с узлом</button>
+        <button class="btn primary" data-r2>Применить на узле</button>
+      </div>
+    </section>
+    <section class="card table-card">
+      <div class="card-head pad-x"><h2>Клиенты</h2><button class="btn sm blue" data-r2>Добавить клиента</button></div>
+      <table class="table">
+        <thead><tr><th>Имя (email)</th><th>Назначение</th><th>UUID</th><th>Трафик, 30 д</th><th>Срок</th><th>Активен</th><th></th></tr></thead>
+        <tbody>
+        {%- for c in v.clients %}
+        <tr>
+          <td class="mono">{{ c.name }}</td>
+          <td><span class="tag {{ 'orange' if c.role == 'Шлюз' else 'gray' }}">{{ c.role }}</span></td>
+          <td class="mono">{{ c.uuid }}</td>
+          <td>{{ c.traffic }}</td>
+          <td>{{ c.until }}</td>
+          <td><span class="switch{% if c.active %} on{% endif %}"><i></i></span></td>
+          <td class="right"><button class="btn sm" data-r2>{{ 'Ссылка' if c.role == 'Шлюз' else 'QR' }}</button></td>
+        </tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+  <div class="side">
+    <section class="card pad">
+      <div class="card-head"><h2>Импорт конфига</h2></div>
+      <textarea class="input mono-sm" rows="5">{{ v.import }}</textarea>
+      <dl class="kv">
+        <dt>Адрес</dt><dd class="mono">192.0.2.10:443</dd>
+        <dt>Безопасность</dt><dd>Reality · vision</dd>
+        <dt>SNI</dt><dd class="mono">target-c.example.org</dd>
+      </dl>
+      <button class="btn primary block" data-r2>Добавить как внешний узел</button>
+    </section>
+    <div class="note">{{ icon('alert') }}<span>Клиенты VLESS — только шлюз и тестовые устройства администраторов. Сотрудники выходят в интернет через корпоративный VPN и шлюз.</span></div>
+  </div>
+</div>
+{%- endif %}
+{% endblock %}

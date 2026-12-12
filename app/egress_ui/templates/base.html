@@ -1,0 +1,49 @@
+{%- from "_icons.html" import icon -%}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }} · Egress Gateway</title>
+<link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo">{{ brand[0] }}<span>{{ brand[1] if brand|length > 1 else '' }}</span></div>
+    <div class="brand-sub">Egress Gateway · шлюз {{ gateway_name }}</div>
+  </div>
+  <nav>
+    {%- for section, items in nav %}
+    <div class="nav-section">{{ section }}</div>
+    {%- for key, href, label, ic in items %}
+    <a class="nav-item{% if key == page %} active{% endif %}" href="{{ href }}"{% if key == page %} aria-current="page"{% endif %}>
+      {{ icon(ic, 20) }}<span>{{ label }}</span>
+      {%- if key == 'reports' and st.open_reports %}<span class="badge-count">{{ st.open_reports }}</span>{% endif %}
+    </a>
+    {%- endfor %}
+    {%- endfor %}
+  </nav>
+  <div class="user">
+    <div class="avatar">{{ user_initials }}</div>
+    <div><div class="user-name">{{ user_display }}</div><div class="user-group">группа {{ admin_group }}</div></div>
+  </div>
+</aside>
+<div class="main">
+  <header class="topbar">
+    <div class="crumbs">Управление / <b>{{ page_title }}</b></div>
+    <div class="topbar-right">
+      <span class="muted">обновлено {{ now.strftime('%H:%M:%S') }}</span>
+      <span class="status-pill"><i></i>UP · {{ st.current }}</span>
+    </div>
+  </header>
+  <main class="content">
+    {%- if flash_ok %}<div class="flash ok" role="status">{{ flash_ok }}</div>{% endif %}
+    {%- if flash_err %}<div class="flash err" role="alert">{{ flash_err }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="{{ url_for('static', path='app.js') }}"></script>
+</body>
+</html>

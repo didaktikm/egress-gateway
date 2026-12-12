@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+{%- set s = st.settings %}
+{%- set cur = st.settings_versions[0] %}
+<div class="page-head">
+  <div><h1>Настройки переключения</h1><p class="lead">Пороги деградации и ограничения автоматики. Каждое изменение версионируется.</p></div>
+</div>
+<div class="grid-side">
+  <section class="card pad">
+    <div class="card-head"><h2>Пороги и гистерезис</h2></div>
+    <form method="post" action="/settings" id="settings-form">
+      <div class="fields">
+        {%- for key, label, hint, lo, hi in SETTINGS_FIELDS %}
+        <label class="field">
+          <span class="field-label">{{ label }}</span>
+          {%- if key == 'degrade_bad' %}
+          <input class="input" name="degrade_bad" value="{{ s.degrade_bad }} из {{ s.degrade_of }}" pattern="\s*\d+\s*из\s*\d+\s*" required>
+          {%- else %}
+          <input class="input" name="{{ key }}" type="number" min="{{ lo }}" max="{{ hi }}" value="{{ s[key] }}" required>
+          {%- endif %}
+          <span class="hint">{{ hint }}</span>
+        </label>
+        {%- endfor %}
+      </div>
+      <div class="field">
+        <span class="field-label">Fail-open при обрыве</span>
+        <label class="switch-label"><input type="checkbox" name="fail_open" class="switch-input"{% if s.fail_open %} checked{% endif %}><span class="switch"><i></i></span><span data-on="включён" data-off="выключен">{{ 'включён' if s.fail_open else 'выключен' }}</span></label>
+        <span class="hint">Выключить = блокировать зарубежный трафик, пока VPN не восстановится.</span>
+      </div>
+      <div class="form-foot">
+        <span class="muted">Последнее изменение: {{ cur.author }}, {{ cur.ts.strftime('%d.%m, %H:%M') }}</span>
+        <div class="row-actions">
+          <a class="btn" href="/settings">Отменить</a>
+          <button class="btn primary">Сохранить как v{{ cur.version + 1 }}</button>
+        </div>
+      </div>
+    </form>
+  </section>
+  <section class="card pad">
+    <div class="card-head"><h2>История версий</h2></div>
+    <ul class="versions">
+      {%- for v in st.settings_versions[:8] %}
+      <li><b>v{{ v.version }}</b> <span class="muted">· {{ v.ts.strftime('%d.%m %H:%M') }} · {{ v.author }}</span><div class="muted">{{ v.change }}</div></li>
+      {%- endfor %}
+    </ul>
+    {%- if st.settings_versions|length > 1 %}
+    {%- set prev = st.settings_versions[1] %}
+    <form method="post" action="/settings/rollback/{{ prev.version }}" data-confirm="Откатить настройки к v{{ prev.version }}?"><button class="btn block">Откатить к v{{ prev.version }}</button></form>
+    {%- endif %}
+  </section>
+</div>
+{% endblock %}
