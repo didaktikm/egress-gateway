@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+{%- set i = st.infra %}
+{% include "_r2.html" %}
+<div class="page-head">
+  <div><h1>Инфраструктура · OpenTofu</h1><p class="lead">Создание, смена IP и удаление VPS через API провайдеров. Каждое применение — только после просмотра плана.</p></div>
+</div>
+<div class="grid-side">
+  <div class="main-col">
+    <section class="card pad">
+      <div class="card-head"><h2>Новый узел</h2></div>
+      <div class="fields">
+        <label class="field"><span class="field-label">Провайдер</span><select class="input"><option>Hetzner Cloud</option><option>DigitalOcean</option><option>Vultr</option></select></label>
+        <label class="field"><span class="field-label">Регион</span><input class="input" value="hel1 · Хельсинки"></label>
+        <label class="field"><span class="field-label">Тип ВМ</span><input class="input" value="2 vCPU · 4 ГБ · Debian 12"></label>
+        <label class="field"><span class="field-label">Имя</span><input class="input" value="hel-xr-2"></label>
+        <label class="field"><span class="field-label">Reality target</span><input class="input" value="подбор из пула"></label>
+        <label class="field"><span class="field-label">Клиенты</span><input class="input" value="egress-gw-01, admin-test"></label>
+      </div>
+      <div class="row-actions right">
+        <button class="btn" data-r2>Построить план</button>
+        <button class="btn primary" data-r2>Применить план</button>
+      </div>
+    </section>
+    <section class="card pad">
+      <div class="card-head"><h2>План <span class="sub">{{ i.plan_meta }}</span></h2></div>
+      <pre class="terminal">{% for op, res, comment in i.plan %}<span class="{{ 'add' if op == '+' else 'chg' }}">{{ op }}</span> {{ res }}{% if comment %}    <span class="cmt">{{ comment }}</span>{% endif %}
+{% endfor %}
+Plan: <b>3 to add</b>, 1 to change, 0 to destroy.</pre>
+    </section>
+  </div>
+  <div class="side">
+    <section class="card pad">
+      <div class="card-head"><h2>Задания</h2></div>
+      <ul class="versions">
+        {%- for title, meta, res, detail in i.jobs %}
+        <li><b>{{ title }}</b> <span class="muted">· {{ meta }}</span><div class="muted">{% if res %}<span class="ok-text">{{ res }}</span> · {% endif %}{{ detail }}</div></li>
+        {%- endfor %}
+      </ul>
+    </section>
+    <section class="card pad">
+      <div class="card-head"><h2>Состояние и доступы</h2></div>
+      <dl class="kv">
+        <dt>State</dt><dd>S3, шифрование</dd>
+        <dt>Блокировка</dt><dd><span class="tag green">свободно</span></dd>
+        {%- for name, status in i.access %}
+        <dt>{{ name }}</dt><dd><span class="tag green">{{ status }}</span></dd>
+        {%- endfor %}
+        <dt>Лимит узлов</dt><dd>6</dd>
+      </dl>
+    </section>
+  </div>
+</div>
+{% endblock %}

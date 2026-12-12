@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Отчёты о проблемах</h1><p class="lead">Обращения пользователей. К каждому подтянуты домены клиента за последние 10 минут из DNS-журнала.</p></div>
+  <span class="tag amber">Открыто: {{ st.open_reports }}</span>
+</div>
+{%- set route_tags = {'tunnel': ('orange', 'Туннель'), 'direct-zone': ('green', 'Прямой · зона .ru'), 'direct-list': ('green', 'Прямой · список')} %}
+{%- set status_tags = {'new': ('amber', 'Новый'), 'done': ('green', 'Выполнен'), 'closed': ('gray', 'Закрыт')} %}
+{%- for r in st.reports %}
+<section class="card pad report" id="r{{ r.id }}">
+  <div class="report-head">
+    <span class="rid">#{{ r.id }}</span>
+    <div class="grow"><h3>{{ r.title }}</h3><p>{{ r.text }}</p></div>
+    <div class="rmeta"><span class="muted">{{ r.client_ip }} · {{ ago(r.ts) }}</span><span class="tag {{ status_tags[r.status][0] }}">{{ status_tags[r.status][1] }}</span></div>
+  </div>
+  {%- if r.status == 'new' %}
+  <div class="report-body">
+    <div>
+      <div class="label-caps">Домены клиента, 10 мин</div>
+      <table class="table compact">
+        <thead><tr><th>Домен</th><th>Маршрут</th><th>Запросов</th></tr></thead>
+        <tbody>
+        {%- for d in r.domains %}
+        {%- set t = route_tags[d.route] %}
+        {%- set related = r.suggestion and (d.name == r.suggestion or d.name.endswith('.' ~ r.suggestion)) %}
+        <tr><td class="mono">{{ d.name }}</td><td><span class="tag {{ t[0] if (related or d.route != 'tunnel') else 'gray' }}">{{ t[1] }}</span></td><td>{{ d.count }}</td></tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" class="report-action">
+      <div class="label-caps">Действие</div>
+      <div class="inline-form"><input class="input grow" name="domain" value="{{ r.suggestion }}" placeholder="домен"><button class="btn primary" formaction="/reports/{{ r.id }}/direct">В прямой список</button></div>
+      <input class="input" name="reply" placeholder="ответ администратора для пользователя">
+      <div class="row-actions right">
+        <button class="btn" formaction="/reports/{{ r.id }}/tunnel">Оставить через туннель</button>
+        <button class="btn" formaction="/reports/{{ r.id }}/close">Закрыть</button>
+      </div>
+    </form>
+  </div>
+  {%- endif %}
+</section>
+{%- else %}
+<section class="card pad muted">Отчётов нет.</section>
+{%- endfor %}
+{% endblock %}

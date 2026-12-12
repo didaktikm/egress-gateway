@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Локации</h1><p class="lead">Список из AdGuard VPN CLI, сортировка по пингу. Ручное подключение и пин.</p></div>
+  <div class="actions">
+    <form method="post" action="/locations/refresh"><button class="btn">{{ icon('refresh') }} Обновить список</button></form>
+  </div>
+</div>
+<div class="grid-side">
+  <section class="card table-card">
+    <table class="table">
+      <thead><tr><th>Локация</th><th>Пинг</th><th>Скорость, 7 д<br>(медиана)</th><th>Аптайм, 7 д</th><th>Статус</th><th class="right">Действия</th></tr></thead>
+      <tbody>
+      {%- for loc in st.sorted_locations() %}
+      {%- set status = st.location_status(loc) %}
+      <tr class="{{ 'current' if status == 'current' }}">
+        <td><b class="name">{{ loc.name }}</b> <span class="cc">{{ loc.cc }}</span></td>
+        <td>{{ loc.ping_ms }} мс</td>
+        <td>{{ (loc.speed_mbps ~ ' Мбит/с') if loc.speed_mbps else '—' }}</td>
+        <td>{{ loc.uptime_pct|num }} %</td>
+        <td>
+          {%- if status == 'current' %}<span class="tag orange">Текущая</span>
+          {%- elif status == 'blacklisted' %}<span class="tag red">Чёрный список · до {{ loc.blacklisted_until.strftime('%H:%M') }}</span>
+          {%- else %}<span class="tag green">Доступна</span>{% endif %}
+        </td>
+        <td class="right">
+          <div class="row-actions">
+          {%- if status == 'blacklisted' %}
+            <form method="post" action="/locations/unblacklist"><input type="hidden" name="location" value="{{ loc.name }}"><button class="btn sm">Снять</button></form>
+          {%- else %}
+            {%- if status == 'available' %}<a class="btn sm blue" href="/locations?connect={{ loc.name|urlencode }}#manual">Подключить</a>{% endif %}
+            <a class="btn sm" href="#pin" data-pin="{{ loc.name }}"{% if status != 'current' %} title="Закрепить можно только текущую локацию"{% endif %}>Пин</a>
+          {%- endif %}
+          </div>
+        </td>
+      </tr>
+      {%- endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div class="side">
+    <section class="card pad" id="pin">
+      <div class="card-head"><h2>Пин локации</h2><span class="tag {{ 'orange' if st.pin_active else 'gray' }}">{{ 'Активен' if st.pin_active else 'Не активен' }}</span></div>
+      <div class="note">{{ icon('alert') }}<span>Пин отключает переключение по деградации. При обрыве туннеля шлюз всё равно уходит в прямой выход (fail-open).</span></div>
+      {%- if st.pin_active %}
+      <dl class="kv">
+        <dt>Локация</dt><dd>{{ st.pin.location }}</dd>
+        <dt>Срок</dt><dd>до {{ st.pin.until.strftime('%d.%m %H:%M') }}</dd>
+        <dt>Причина</dt><dd>{{ st.pin.reason }}</dd>
+      </dl>
+      <form method="post" action="/locations/unpin"><button class="btn block">Снять пин</button></form>
+      {%- else %}
+      <form method="post" action="/locations/pin" class="kv-form">
+        <input type="hidden" name="location" value="{{ st.current }}">
+        <label class="kv-row"><span>Локация</span><b>{{ st.current }} (текущая)</b></label>
+        <label class="kv-row"><span>Срок, ч</span><input class="input sm" type="number" name="hours" min="1" max="{{ st.pin_max_hours }}" value="4" required><span class="muted">макс. {{ st.pin_max_hours }} ч</span></label>
+        <label class="kv-row"><span>Причина</span><input class="input sm" name="reason" placeholder="обязательное поле" required></label>
+        <button class="btn block">Установить пин</button>
+      </form>
+      {%- endif %}
+    </section>
+
+    <section class="card pad" id="manual">
+      <div class="card-head"><h2>Ручное подключение</h2></div>
+      <form method="post" action="/locations/connect" class="form" data-confirm="Переключить туннель? Открытые сессии пользователей будут прерваны.">
+        <label>Локация
+          <select class="input" name="location">
+            {%- for loc in st.sorted_locations() if st.location_status(loc) == 'available' %}
+            <option value="{{ loc.name }}"{% if loc.name == connect_to %} selected{% endif %}>{{ loc.name }} ({{ loc.cc }})</option>
+            {%- endfor %}
+          </select>
+        </label>
+        <label>Причина<input class="input" name="reason" placeholder="переключение вручную, жалоба на скорость" required></label>
+        <button class="btn primary block">Подключиться</button>
+        <p class="hint">Переключение с проверкой — до 90 с. Открытые сессии пользователей будут прерваны.</p>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

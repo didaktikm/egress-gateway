@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Аудит</h1><p class="lead">Все действия администраторов. Записи дублируются в VictoriaLogs.</p></div>
+</div>
+<section class="card table-card">
+  <table class="table">
+    <thead><tr><th>Время</th><th>Администратор</th><th>Действие</th><th>Объект</th><th>Результат</th></tr></thead>
+    <tbody>
+    {%- for a in st.audit %}
+    <tr>
+      <td>{{ a.ts.strftime('%d.%m %H:%M') }}</td>
+      <td>{{ a.actor }}</td>
+      <td>{{ a.action }}</td>
+      <td class="{{ 'mono' if a.mono }}">{{ a.obj }}</td>
+      <td><span class="tag {{ {'ok': 'green', 'err': 'red', 'warn': 'amber'}[a.kind] }}">{{ a.result }}</span></td>
+    </tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

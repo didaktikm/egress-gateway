@@ -22,5 +22,8 @@ test = ["pytest>=8", "httpx>=0.27"]
 [tool.setuptools.packages.find]
 include = ["egress_core*", "egress_ui*"]
 
+[tool.setuptools.package-data]
+egress_ui = ["templates/*.html", "static/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
