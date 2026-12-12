@@ -49,25 +49,33 @@
 - name: Собрать состояние сервисов
   ansible.builtin.service_facts:
 
-- name: "Диагностика: статус ruleset и dnsmasq"
+- name: Состояние ruleset и dnsmasq через systemctl is-active
+  # noqa: command-instead-of-module
+  # Модуль systemd не возвращает фактическое состояние юнита, а service_facts
+  # неверно показывает oneshot с RemainAfterExit. Поэтому спрашиваем systemctl напрямую.
+  ansible.builtin.command: "systemctl is-active {{ item }}"
+  loop:
+    - egress-ruleset.service
+    - dnsmasq.service
+  register: egress_active
+  changed_when: false
+  failed_when: false
+
+- name: Вывести статус сервисов при ошибке
   ansible.builtin.command: systemctl status egress-ruleset dnsmasq --no-pager -l
   register: egress_status_dump
   changed_when: false
   failed_when: false
-
-- name: Вывести статус сервисов
-  ansible.builtin.debug:
-    var: egress_status_dump.stdout_lines
+  when: egress_active.results | map(attribute='stdout') | select('ne', 'active') | list | length > 0
 
 - name: Ruleset и dnsmasq активны
   ansible.builtin.assert:
     that:
-      # oneshot с RemainAfterExit=yes после успешного запуска имеет состояние 'exited'
-      - ansible_facts.services['egress-ruleset.service'].state in ['exited', 'active', 'running']
-      - ansible_facts.services['dnsmasq.service'].state == 'running'
+      - egress_active.results[0].stdout == 'active'
+      - egress_active.results[1].stdout == 'active'
     fail_msg: >-
-      egress-ruleset={{ ansible_facts.services['egress-ruleset.service'].state | default('нет данных') }},
-      dnsmasq={{ ansible_facts.services['dnsmasq.service'].state | default('нет данных') }}
+      egress-ruleset={{ egress_active.results[0].stdout }},
+      dnsmasq={{ egress_active.results[1].stdout }}
 
 - name: Приложение отвечает (только когда выложено)
   when: egress_app_present | bool and egress_ui_enabled | bool
