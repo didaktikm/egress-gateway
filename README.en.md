@@ -41,7 +41,7 @@ Infrastructure as code for a **Debian-based egress gateway**. Users of a corpora
 
 > Screenshots are a **mockup** with demo data. Addresses are from documentation ranges, and no real traffic is shown. The interface is implemented in `app/egress_ui` (FastAPI + Jinja2, no JS build). Until the supervisor exposes its state over the socket, the UI runs on in-memory demo data; the second-release pages (Xray, VLESS, infrastructure) only show the mockup.
 >
-> Run locally: `cd app && python3.11 -m venv .venv && . .venv/bin/activate && pip install -r requirements.lock && pip install --no-deps -e . && uvicorn egress_ui.app:app --reload`, then open http://127.0.0.1:8000. Tests: `pip install pytest httpx && pytest -q`.
+> Run locally: `cd app && python3.11 -m venv .venv && . .venv/bin/activate && pip install -r requirements.lock && pip install --no-deps -e . && uvicorn egress_ui.app:app --reload`, then open http://127.0.0.1:8000. Tests: `pip install pytest httpx && pytest -q`. Talking to the supervisor over its socket: [docs/ui-ipc.md](docs/ui-ipc.md) (in Russian).
 
 | | |
 |---|---|

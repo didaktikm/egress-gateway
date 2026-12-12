@@ -132,6 +132,9 @@ class Store:
 
     # ---- helpers ----
 
+    def refresh(self) -> None:
+        """Re-read state before a page is rendered. The in-memory store is always current."""
+
     def now(self) -> datetime:
         return datetime.now().replace(microsecond=0)
 

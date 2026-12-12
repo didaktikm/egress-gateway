@@ -41,7 +41,7 @@
 
 > Скриншоты — **макет** с демонстрационными данными. Адреса из документационных диапазонов, реального трафика нет. Интерфейс реализован в `app/egress_ui` (FastAPI + Jinja2, без JS-сборки). Пока супервизор не отдаёт состояние через сокет, интерфейс работает на демонстрационных данных в памяти; страницы второго релиза (Xray, VLESS, инфраструктура) только показывают макет.
 >
-> Локальный запуск: `cd app && python3.11 -m venv .venv && . .venv/bin/activate && pip install -r requirements.lock && pip install --no-deps -e . && uvicorn egress_ui.app:app --reload`, затем http://127.0.0.1:8000. Тесты: `pip install pytest httpx && pytest -q`.
+> Локальный запуск: `cd app && python3.11 -m venv .venv && . .venv/bin/activate && pip install -r requirements.lock && pip install --no-deps -e . && uvicorn egress_ui.app:app --reload`, затем http://127.0.0.1:8000. Тесты: `pip install pytest httpx && pytest -q`. Работа через сокет супервизора: [docs/ui-ipc.md](docs/ui-ipc.md).
 
 | | |
 |---|---|

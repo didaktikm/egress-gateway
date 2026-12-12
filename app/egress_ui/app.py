@@ -1,11 +1,16 @@
 """Admin UI application: server-rendered pages over the gateway state.
 
+State comes from the supervisor over its IPC socket when EGRESS_CORE_SOCKET is set
+(ui.env sets it on the gateway). Without it, or with EGRESS_UI_BACKEND=demo, the UI
+runs on in-memory demo data, which is what a local run shows.
+
 Served on 127.0.0.1 behind a reverse proxy with TLS and SSO. The proxy passes the
 signed-in user in X-Forwarded-User (oauth2-proxy also sends X-Auth-Request-User);
 without it the actor is "admin", which is what a local run shows.
 """
 from __future__ import annotations
 
+import html
 import os
 import socket
 from datetime import datetime
@@ -14,11 +19,13 @@ from typing import Callable
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from egress_ui import chart
+from egress_ui.remote import RemoteStore, SupervisorUnavailable
 from egress_ui.store import SETTINGS_FIELDS, ActionError, Store
 
 HERE = Path(__file__).parent
@@ -63,9 +70,44 @@ def _num(v: float, digits: int = 1) -> str:
     return f"{v:.{digits}f}".replace(".", ",")
 
 
+def make_store() -> Store:
+    backend = os.environ.get("EGRESS_UI_BACKEND", "").strip().lower()
+    sock = os.environ.get("EGRESS_CORE_SOCKET", "").strip()
+    if backend == "demo" or (not sock and backend != "socket"):
+        return Store()
+    if not sock:
+        raise RuntimeError("EGRESS_UI_BACKEND=socket needs EGRESS_CORE_SOCKET")
+    return RemoteStore(sock, timeout=float(os.environ.get("EGRESS_CORE_TIMEOUT", "5")))
+
+
+UNAVAILABLE_PAGE = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<title>Супервизор недоступен · Egress Gateway</title><link rel="stylesheet" href="/static/app.css"></head>
+<body><main class="content"><div class="flash err" role="alert"><b>Супервизор недоступен.</b>
+Веб-интерфейс не получил состояние шлюза, поэтому ничего не показывает и не меняет.
+Проверьте <span class="mono">systemctl status egress-supervisor</span>. Страница обновится сама.</div>
+<p class="muted mono">{detail}</p></main><script>setTimeout(function(){{location.reload()}},5000)</script></body></html>"""
+
+
 def create_app(store: Store | None = None) -> FastAPI:
     app = FastAPI(title="egress admin", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.store = store or Store()
+    app.state.store = store or make_store()
+
+    @app.middleware("http")
+    async def refresh_state(request: Request, call_next):
+        # Every page is rendered from a fresh snapshot; static files and probes skip it.
+        path = request.url.path
+        if request.method == "GET" and not path.startswith("/static/") and path != "/healthz":
+            try:
+                await run_in_threadpool(app.state.store.refresh)
+            except SupervisorUnavailable as e:
+                if path.startswith("/api/"):
+                    return JSONResponse({"error": "supervisor unavailable"}, status_code=503)
+                return HTMLResponse(UNAVAILABLE_PAGE.format(detail=html.escape(str(e))), status_code=503)
+        return await call_next(request)
+
+    @app.exception_handler(SupervisorUnavailable)
+    async def unavailable(request: Request, exc: SupervisorUnavailable):
+        return HTMLResponse(UNAVAILABLE_PAGE.format(detail=html.escape(str(exc))), status_code=503)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     templates = Jinja2Templates(directory=HERE / "templates")
@@ -114,9 +156,11 @@ def create_app(store: Store | None = None) -> FastAPI:
     async def act(request: Request, path: str, fn: Callable[[dict[str, str], str], str]) -> RedirectResponse:
         form = await form_of(request)
         try:
-            return back(path, ok=fn(form, actor(request)))
+            return back(path, ok=await run_in_threadpool(fn, form, actor(request)))
         except ActionError as e:
             return back(path, err=str(e))
+        except SupervisorUnavailable:
+            return back(path, err="Супервизор недоступен, действие не выполнено.")
 
     # ------------------------------------------------------------ health
 
@@ -242,10 +286,13 @@ def create_app(store: Store | None = None) -> FastAPI:
         dom, comment = form.get("domain", ""), form.get("comment", "")
         try:
             if form.get("op") == "preview":
-                return back("/domains", preview=st.preview_domain(dom), domain=dom, comment=comment)
-            return back("/domains", ok=st.add_domain(actor(request), dom, comment))
+                msg = await run_in_threadpool(st.preview_domain, dom)
+                return back("/domains", preview=msg, domain=dom, comment=comment)
+            return back("/domains", ok=await run_in_threadpool(st.add_domain, actor(request), dom, comment))
         except ActionError as e:
             return back("/domains", err=str(e), domain=dom, comment=comment)
+        except SupervisorUnavailable:
+            return back("/domains", err="Супервизор недоступен, действие не выполнено.", domain=dom, comment=comment)
 
     @app.post("/domains/{domain_id}/toggle")
     async def domain_toggle(request: Request, domain_id: int):
