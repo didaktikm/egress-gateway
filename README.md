@@ -1,85 +1,89 @@
 # egress-gateway
 
-[![egress-role](https://github.com/OWNER/REPO/actions/workflows/egress-role.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/egress-role.yml)
+[![Статус сборки](https://github.com/OWNER/REPO/actions/workflows/egress-role.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/egress-role.yml)
+[![Лицензия: Apache 2.0](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-Apache%202.0-blue.svg)](LICENSE)
 
-Infrastructure as code for a **Debian-based egress gateway**. Users of a corporate network reach the internet through one gateway. The gateway sends foreign traffic through a commercial VPN tunnel, keeps domestic traffic and corporate networks direct, and supports controlled fallback paths.
+**Языки:** Русский · [English](README.en.md)
 
-> **Status: pre-release.** This repository contains the Ansible role, its templates, and its tests. The gateway application (supervisor and admin UI) is developed separately and is not included here.
+Инфраструктура как код для **шлюза выходного трафика (egress gateway)** на Debian. Пользователи корпоративной сети выходят в интернет через один шлюз. Зарубежный трафик шлюз отправляет через коммерческий VPN-туннель, внутренние сети и российские направления идут напрямую, а для резервных сценариев предусмотрены управляемые пути.
+
+> **Статус: предрелизная версия.** Репозиторий содержит Ansible-роль, шаблоны и тесты. Приложение шлюза (супервизор и веб-интерфейс администратора) разрабатывается отдельно и в этот репозиторий не входит.
 
 ---
 
-## Contents
+## Содержание
 
-- [Features](#features)
-- [Architecture](#architecture)
-- [Repository layout](#repository-layout)
-- [Requirements](#requirements)
-- [Quick start](#quick-start)
-- [Configuration](#configuration)
-- [Testing](#testing)
-- [Security notes](#security-notes)
-- [Roadmap](#roadmap)
-- [License](#license)
+- [Возможности](#возможности)
+- [Архитектура](#архитектура)
+- [Структура репозитория](#структура-репозитория)
+- [Требования](#требования)
+- [Быстрый старт](#быстрый-старт)
+- [Настройка](#настройка)
+- [Тестирование](#тестирование)
+- [Безопасность](#безопасность)
+- [Дорожная карта](#дорожная-карта)
+- [Лицензия](#лицензия)
 
-## Features
+## Возможности
 
-- **Traffic classes** selected with `fwmark` and policy routing:
-  - corporate networks: direct;
-  - domestic (RU) destinations: direct, resolved by RIPE-derived sets;
-  - everything else: through the primary tunnel.
-- **nftables ruleset**: NAT, MSS clamping, IPv6 blocked on the forwarding path, DNS-over-TLS and known DoH endpoints blocked, enforcement for the fixed-exit class.
-- **Fail-open as a runtime switch.** When fail-open is on, traffic falls back to the direct path if the tunnel drops. When it is off, a `unreachable` rule blocks foreign traffic until the tunnel returns.
-- **Split DNS** with dnsmasq: domestic zones to a domestic resolver, corporate zone to corporate DNS, everything else through the tunnel. Query logging for the central log system.
-- **systemd-native**: units are ordered so routing and firewall rules exist before clients connect. Services run with hardening options.
-- **Single root**: everything the role installs or writes lives under `/opt/egress`. The only exceptions dictated by the OS are systemd units, one sysctl drop-in, and one `conf-file=` line in the system dnsmasq config.
-- **Optional release-2 components** (disabled by default): a reserve channel on Xray (VLESS + Reality) and a fixed-exit class on a dedicated node.
+- **Классы трафика** выбираются по `fwmark` и policy routing:
+  - корпоративные сети: напрямую;
+  - российские направления: напрямую, адреса берутся из наборов на основе базы RIPE;
+  - весь остальной трафик: через основной туннель.
+- **Набор правил nftables:** NAT, ограничение MSS, блокировка IPv6 на пути транзита, блокировка DNS-over-TLS и известных DoH-адресов, соблюдение фиксированного выхода.
+- **Fail-open как переключатель во время работы.** Если fail-open включён, при обрыве туннеля трафик идёт напрямую. Если выключен, правило `unreachable` блокирует зарубежный трафик до восстановления туннеля.
+- **Раздельный DNS** на dnsmasq: российские зоны уходят в российский резолвер, корпоративная зона в корпоративный DNS, остальное через туннель. Журнал запросов передаётся в централизованную систему логов.
+- **Нативно для systemd:** юниты упорядочены так, что маршруты и правила фаервола существуют до подключения клиентов. Сервисы запускаются с ограничениями безопасности.
+- **Единый корень:** всё, что роль ставит и пишет, лежит в `/opt/egress`. Исключения диктует сама ОС: юниты systemd, один drop-in для sysctl и одна строка `conf-file=` в системной конфигурации dnsmasq.
+- **Необязательные компоненты второго релиза** (по умолчанию выключены): резервный канал на Xray (VLESS + Reality) и класс фиксированного выхода на отдельном узле.
 
-## Architecture
+## Архитектура
 
 ```
-corporate clients ──► corporate VPN ──► gateway (Debian 12)
-                                          ├─ dnsmasq        split DNS, query log
-                                          ├─ nftables       filtering, NAT, MSS clamp
-                                          ├─ policy routing fwmark → routing tables
-                                          ├─ tun0           primary tunnel (AdGuard VPN CLI)
-                                          ├─ tun1           reserve tunnel (Xray, optional)
-                                          ├─ tun2           fixed exit (optional)
-                                          └─ WAN            direct path (domestic, corporate, fail-open)
+корпоративные клиенты ──► корпоративный VPN ──► шлюз (Debian 12)
+                                                  ├─ dnsmasq         раздельный DNS, журнал запросов
+                                                  ├─ nftables        фильтрация, NAT, ограничение MSS
+                                                  ├─ policy routing  fwmark → таблицы маршрутов
+                                                  ├─ tun0            основной туннель (AdGuard VPN CLI)
+                                                  ├─ tun1            резервный туннель (Xray, необязательно)
+                                                  ├─ tun2            фиксированный выход (необязательно)
+                                                  └─ WAN             прямой путь (российские, корпоративные, fail-open)
 ```
 
-Startup order is enforced by systemd: `egress-ruleset` (nftables and routing) runs before `dnsmasq` and `egress-supervisor`.
+Порядок запуска задаёт systemd: `egress-ruleset` (nftables и маршрутизация) стартует раньше `dnsmasq` и `egress-supervisor`.
 
-## Repository layout
+## Структура репозитория
 
 ```
 .
-├── .github/workflows/egress-role.yml   CI: lint, syntax check, Molecule
+├── .github/workflows/egress-role.yml   CI: линтер, проверка синтаксиса, Molecule
+├── LICENSE
 └── ansible/
     ├── ansible.cfg
-    ├── site.yml                        playbook entry point
-    ├── requirements-dev.txt            pinned tooling for lint and tests
+    ├── site.yml                        точка входа плейбука
+    ├── requirements-dev.txt            зафиксированные инструменты для проверок
     ├── inventories/
-    │   └── test/                       example inventory and variables
+    │   └── test/                       пример инвентаря и переменных
     └── roles/egress/
-        ├── defaults/main.yml           all tunables, documented inline
-        ├── tasks/                      stages: preflight, packages, users, sysctl,
+        ├── defaults/main.yml           все параметры, с комментариями
+        ├── tasks/                      этапы: preflight, packages, users, sysctl,
         │                               network, python, binaries, dnsmasq, services, verify
-        ├── templates/                  nftables, routing script, dnsmasq, units, configs
+        ├── templates/                  nftables, скрипт маршрутизации, dnsmasq, юниты, конфиги
         ├── handlers/
-        └── molecule/default/           Molecule scenario (Docker driver, Debian 12)
+        └── molecule/default/           сценарий Molecule (драйвер Docker, Debian 12)
 ```
 
-## Requirements
+## Требования
 
-| Component | Version |
+| Компонент | Версия |
 |---|---|
-| Target host | Debian 12, systemd, root access |
-| Control node | Python 3.12, Ansible 11 or newer |
-| Tests | Docker (Docker Desktop on macOS works) |
+| Целевой хост | Debian 12, systemd, доступ root |
+| Управляющая машина | Python 3.12, Ansible 11 или новее |
+| Тесты | Docker (на macOS подходит Docker Desktop) |
 
-## Quick start
+## Быстрый старт
 
-### Lint and syntax check
+### Линтер и проверка синтаксиса
 
 ```bash
 cd ansible
@@ -89,7 +93,7 @@ ansible-lint roles/egress
 ansible-playbook --syntax-check site.yml
 ```
 
-Run `ansible-lint` from the `ansible/` directory. Running it from inside the role directory fails to resolve the role name.
+Запускайте `ansible-lint` из каталога `ansible/`. Из каталога роли он не находит роль по имени.
 
 ### Molecule
 
@@ -98,67 +102,67 @@ cd ansible/roles/egress
 molecule test
 ```
 
-Molecule creates a Debian 12 container with systemd, applies the role with test values, and runs the verification playbook. The first run downloads the image.
+Molecule создаёт контейнер Debian 12 с systemd, применяет роль с тестовыми значениями и запускает проверочный плейбук. При первом запуске скачивается образ.
 
-### Deploy
+### Развёртывание
 
 ```bash
 cd ansible
-ansible-playbook -i inventories/<environment>/hosts.yml site.yml
+ansible-playbook -i inventories/<окружение>/hosts.yml site.yml
 ```
 
-Create `inventories/<environment>/group_vars/all/vault.yml` from the example file and encrypt it with `ansible-vault`. Set the release version and SHA-256 values for the AdGuard VPN CLI release you deploy.
+Создайте `inventories/<окружение>/group_vars/all/vault.yml` из примера и зашифруйте его через `ansible-vault`. Укажите версию и SHA-256 релиза AdGuard VPN CLI, который разворачиваете.
 
-## Configuration
+## Настройка
 
-The most important variables. The full list, with comments, is in `roles/egress/defaults/main.yml`.
+Самые важные переменные. Полный список с комментариями находится в `roles/egress/defaults/main.yml`.
 
-| Variable | Default | Purpose |
+| Переменная | По умолчанию | Назначение |
 |---|---|---|
-| `egress_adguard_version` | *(empty, required)* | AdGuard VPN CLI release tag to install |
-| `egress_adguard_sha256` | from vault | Expected checksum of the release archive |
-| `egress_fail_open_default` | `true` | Initial fail-open state; changed later at runtime |
-| `egress_xray_enabled` | `false` | Enables the reserve Xray channel (release 2) |
-| `egress_fixed_exit_enabled` | `false` | Enables the fixed-exit class (release 2) |
-| `egress_corp_pools` | `[]` | Corporate client address pools |
-| `egress_corp_nets` | `[]` | Corporate networks that always bypass the tunnel |
-| `egress_dns_*_upstream` | — | Upstream resolvers for tunnel, domestic, and corporate zones |
-| `egress_corp_zone` | — | Corporate DNS zone |
-| `egress_wan_if` | `eth0` | Uplink interface |
-| `egress_lan_ip` | — | Address on which dnsmasq serves clients |
-| `egress_ui_enabled` | `true` | Installs the UI unit (listens on 127.0.0.1 only) |
+| `egress_adguard_version` | *(пусто, обязательно)* | Тег релиза AdGuard VPN CLI для установки |
+| `egress_adguard_sha256` | из vault | Ожидаемая контрольная сумма архива релиза |
+| `egress_fail_open_default` | `true` | Начальное состояние fail-open; дальше переключается во время работы |
+| `egress_xray_enabled` | `false` | Включает резервный канал Xray (второй релиз) |
+| `egress_fixed_exit_enabled` | `false` | Включает класс фиксированного выхода (второй релиз) |
+| `egress_corp_pools` | `[]` | Пулы адресов корпоративных клиентов |
+| `egress_corp_nets` | `[]` | Корпоративные сети, которые всегда идут мимо туннеля |
+| `egress_dns_*_upstream` | — | Апстрим-резолверы для туннельной, российской и корпоративной зон |
+| `egress_corp_zone` | — | Корпоративная DNS-зона |
+| `egress_wan_if` | `eth0` | Интерфейс аплинка |
+| `egress_lan_ip` | — | Адрес, на котором dnsmasq обслуживает клиентов |
+| `egress_ui_enabled` | `true` | Устанавливает юнит веб-интерфейса (слушает только 127.0.0.1) |
 
-Files that the admin UI writes (`direct-domains.conf`, `supervisor.yaml`, the fail-open state) are created once and then left alone. Re-running the playbook does not overwrite administrator changes.
+Файлы, которые пишет веб-интерфейс (`direct-domains.conf`, `supervisor.yaml`, состояние fail-open), создаются один раз и дальше не трогаются. Повторный запуск плейбука не перезаписывает изменения администраторов.
 
-## Testing
+## Тестирование
 
-| Check | Where it runs |
+| Проверка | Где выполняется |
 |---|---|
-| ansible-lint (production profile), syntax | CI on every push |
-| Package install, rendered templates, `nft -c` on the ruleset, `dnsmasq --test`, unit files, idempotence | Molecule in CI |
-| Real tunnel setup, routing through the tunnel, AdGuard login, Xray, RIPE update | Staging VM only |
-| Failover timing, degradation thresholds, soak | Staging VM, with traffic shaping (`tc netem`) |
+| ansible-lint (профиль production), синтаксис | CI при каждом пуше |
+| Установка пакетов, отрисовка шаблонов, `nft -c` для набора правил, `dnsmasq --test`, юниты, идемпотентность | Molecule в CI |
+| Настройка реального туннеля, маршрутизация через туннель, вход в AdGuard, Xray, обновление базы RIPE | Только на тестовой ВМ |
+| Время переключения, пороги деградации, длительный прогон | Тестовая ВМ, с искусственной деградацией (`tc netem`) |
 
-Molecule does not establish tunnels or reach external VPN providers. Those checks need a real host and are part of the acceptance plan.
+Molecule не поднимает туннели и не обращается к внешним VPN-провайдерам. Эти проверки требуют реального хоста и входят в план приёмки.
 
-## Security notes
+## Безопасность
 
-- **Root for the core service.** The AdGuard VPN CLI requires root. The supervisor runs as root with `CAP_NET_ADMIN` and `CAP_NET_RAW` only, `ProtectSystem=strict`, `ProtectHome=yes`, `DevicePolicy=closed`, and write access only to its own directories.
-- **Secrets** are kept in Ansible Vault. Nothing secret is stored in the repository. The state directory is `0750`, owned by the service user. The AdGuard CLI token file permissions are set by the CLI itself and are to be confirmed on the staging VM.
-- **Admin UI** listens on `127.0.0.1` only. It is meant to sit behind a reverse proxy with TLS and single sign-on.
-- **Release verification.** Downloads are pinned by SHA-256. Verification of the vendor's GPG signature is part of the design and is not yet implemented in the role.
-- **Default deny for IPv6 on the forwarding path** and blocking of DNS-over-TLS and known DoH endpoints, so client DNS cannot bypass the gateway's resolver.
+- **Root для ядра.** AdGuard VPN CLI требует root. Супервизор работает от root только с `CAP_NET_ADMIN` и `CAP_NET_RAW`, с `ProtectSystem=strict`, `ProtectHome=yes`, `DevicePolicy=closed` и правом записи только в свои каталоги.
+- **Секреты** хранятся в Ansible Vault. В репозитории секретов нет. Каталог состояния имеет права `0750` и принадлежит служебному пользователю. Права файла токена AdGuard задаёт сам CLI; их нужно проверить на тестовой ВМ.
+- **Веб-интерфейс администратора** слушает только `127.0.0.1`. Предполагается работа за обратным прокси с TLS и единым входом (SSO).
+- **Проверка релизов.** Загрузки закреплены по SHA-256. Проверка GPG-подписи релиза производителя входит в проект, но в роли пока не реализована.
+- **Запрет IPv6 на транзите и блокировка DNS-over-TLS и известных DoH-адресов**, чтобы DNS клиентов не обходил резолвер шлюза.
 
-## Roadmap
+## Дорожная карта
 
-- [x] Role skeleton: packages, users, sysctl, routing, nftables, dnsmasq, systemd units
-- [x] Molecule scenario and CI pipeline
-- [ ] Pinned AdGuard VPN CLI release and checksums for the test environment
-- [ ] GPG signature verification of vendor releases
-- [ ] Vector configuration for the DNS query log
-- [ ] Release 2: Xray reserve channel and fixed-exit class
-- [ ] Application integration (supervisor and admin UI)
+- [x] Скелет роли: пакеты, пользователи, sysctl, маршрутизация, nftables, dnsmasq, юниты systemd
+- [x] Сценарий Molecule и конвейер CI
+- [ ] Закреплённый релиз AdGuard VPN CLI и контрольные суммы для тестового стенда
+- [ ] Проверка GPG-подписи релизов производителя
+- [ ] Конфигурация Vector для журнала DNS
+- [ ] Второй релиз: резервный канал Xray и класс фиксированного выхода
+- [ ] Интеграция с приложением (супервизор и веб-интерфейс администратора)
 
-## License
+## Лицензия
 
-Not yet specified. Add a `LICENSE` file before making the repository public.
+Проект распространяется по лицензии [Apache License 2.0](LICENSE).
