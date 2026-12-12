@@ -1,6 +1,6 @@
 # egress-gateway
 
-[![Build status](https://github.com/OWNER/REPO/actions/workflows/egress-role.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/egress-role.yml)
+[![Build status](https://github.com/didaktikm/egress-gateway/actions/workflows/egress-role.yml/badge.svg)](https://github.com/didaktikm/egress-gateway/actions/workflows/egress-role.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 **Languages:** [Русский](README.md) · English
