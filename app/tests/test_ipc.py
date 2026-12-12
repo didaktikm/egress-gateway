@@ -24,6 +24,8 @@ class Server:
         return self
 
     async def _drain(self):
+        # Runs on the server's loop: asyncio objects are not thread-safe.
+        self.server.close()
         tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
         for t in tasks:
             t.cancel()
@@ -31,7 +33,6 @@ class Server:
         await self.server.wait_closed()
 
     def __exit__(self, *exc):
-        self.server.close()
         asyncio.run_coroutine_threadsafe(self._drain(), self.loop).result(5)
         self.loop.call_soon_threadsafe(self.loop.stop)
         self.thread.join(5)
