@@ -79,4 +79,3 @@ egress_corp_gateway: "10.0.0.1"       # маршрутизатор корпор�
 # Пока код приложения не выложен, юниты приложения пишем, но не запускаем.
 egress_app_present: false
 egress_node_exporter_enabled: true
-egress_app_dir_has_lock: false

@@ -17,4 +17,21 @@
     requirements: "{{ egress_app_dir }}/requirements.lock"
     virtualenv: "{{ egress_venv_dir }}"
     extra_args: "--index-url {{ egress_pip_index_url }}"
-  when: egress_app_dir_has_lock | default(false) | bool
+  when: egress_app_present | bool
+
+- name: Исходники приложения из репозитория (только когда приложение выложено)
+  when: egress_app_present | bool
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../app/"
+    dest: "{{ egress_app_dir }}/"
+    owner: root
+    group: root
+    directory_mode: "0755"
+    mode: "0644"
+
+- name: Установить пакеты приложения в venv (зависимости уже из lock-файла)
+  when: egress_app_present | bool
+  ansible.builtin.pip:
+    name: "{{ egress_app_dir }}"
+    virtualenv: "{{ egress_venv_dir }}"
+    extra_args: "--no-deps --index-url {{ egress_pip_index_url }}"
