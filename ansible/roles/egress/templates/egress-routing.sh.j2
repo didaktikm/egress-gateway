@@ -1,0 +1,50 @@
+#!/bin/bash
+# Управляется Ansible: роль egress-gateway. Policy routing шлюза (план, раздел 5).
+# Маршрут default в таблице туннеля меняет supervisor. Этот скрипт ставит только правила.
+set -eu
+
+FAIL_OPEN_FILE="{{ egress_state_dir }}/fail_open"
+
+init() {
+  # Корпоративные пулы: обратный маршрут через корпоративный VPN
+{% if egress_corp_gateway %}
+{% for pool in egress_corp_pools %}
+  ip route replace {{ pool }} via {{ egress_corp_gateway }} dev {{ egress_wan_if }}
+{% endfor %}
+{% endif %}
+
+  # Туннельный класс: fwmark 0x1 → таблица туннеля
+  ip rule del pref {{ egress_rule_pref_tunnel }} 2>/dev/null || true
+  ip rule add pref {{ egress_rule_pref_tunnel }} fwmark {{ egress_fwmark_tunnel }} lookup {{ egress_table_tunnel }}
+
+{% if egress_fixed_exit_enabled %}
+  # Фиксированный выход: fwmark 0x2 → таблица 200, пустая таблица = блокировка, не main
+  ip rule del pref 900 2>/dev/null || true
+  ip rule add pref 900 fwmark {{ egress_fwmark_fixed }} lookup {{ egress_table_fixed }}
+  ip rule del pref 901 2>/dev/null || true
+  ip rule add pref 901 fwmark {{ egress_fwmark_fixed }} unreachable
+{% endif %}
+
+  # Fail-open выключен (kill switch): пустая таблица туннеля → отказ, а не main
+  ip rule del pref {{ egress_rule_pref_unreachable }} 2>/dev/null || true
+  state="$(cat "$FAIL_OPEN_FILE" 2>/dev/null || echo on)"
+  if [ "$state" = "off" ]; then
+    ip rule add pref {{ egress_rule_pref_unreachable }} fwmark {{ egress_fwmark_tunnel }} unreachable
+  fi
+}
+
+down() {
+  ip rule del pref {{ egress_rule_pref_tunnel }} 2>/dev/null || true
+  ip rule del pref {{ egress_rule_pref_unreachable }} 2>/dev/null || true
+{% if egress_fixed_exit_enabled %}
+  ip rule del pref 900 2>/dev/null || true
+  ip rule del pref 901 2>/dev/null || true
+{% endif %}
+  nft delete table inet egress 2>/dev/null || true
+}
+
+case "${1:-}" in
+  init) init ;;
+  down) down ;;
+  *) echo "usage: $0 init|down" >&2; exit 2 ;;
+esac

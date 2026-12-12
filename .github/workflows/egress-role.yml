@@ -1,0 +1,42 @@
+name: egress-role
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tooling
+        run: pip install -r requirements-dev.txt
+        working-directory: ansible
+      - name: ansible-lint (production profile)
+        run: ansible-lint roles/egress
+        working-directory: ansible
+      - name: Syntax check
+        run: ansible-playbook --syntax-check site.yml
+        working-directory: ansible
+
+  molecule:
+    runs-on: ubuntu-22.04
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tooling
+        run: pip install -r requirements-dev.txt
+        working-directory: ansible
+      - name: Molecule (Debian 12, Docker driver)
+        run: molecule test
+        working-directory: ansible/roles/egress

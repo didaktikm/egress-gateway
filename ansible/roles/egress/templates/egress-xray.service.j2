@@ -1,0 +1,21 @@
+[Unit]
+Description=Xray-клиент резервного канала (tun1, релиз 2)
+After=egress-ruleset.service network-online.target
+Requires=egress-ruleset.service
+
+[Service]
+Type=simple
+User={{ egress_user }}
+Group={{ egress_group }}
+ExecStart={{ egress_bin_dir }}/xray run -config {{ egress_config_dir }}/xray-client.json
+Restart=on-failure
+RestartSec=5
+AmbientCapabilities=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths={{ egress_state_dir }}
+
+[Install]
+WantedBy=multi-user.target

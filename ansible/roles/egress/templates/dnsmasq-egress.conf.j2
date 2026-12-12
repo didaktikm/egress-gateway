@@ -1,0 +1,25 @@
+# Управляется Ansible: роль egress. Прямые домены — в direct-domains.conf (ведёт UI).
+no-resolv
+listen-address=127.0.0.1,{{ egress_lan_ip }}
+bind-interfaces
+cache-size=10000
+
+# Российские зоны — напрямую; при этом адреса попадают в набор direct_dyn4
+server=/ru/xn--p1ai/su/{{ egress_dns_ru_upstream }}
+nftset=/ru/xn--p1ai/su/4#inet#egress#direct_dyn4
+
+# Корпоративная зона
+server=/{{ egress_corp_zone }}/{{ egress_dns_corp_upstream }}
+
+# Остальное — через туннель (маршрут до апстрима поднимает supervisor)
+server={{ egress_dns_tunnel_upstream }}
+
+# Прямой список из UI
+conf-file={{ egress_config_dir }}/direct-domains.conf
+
+# Только IPv4 (IPv6 на первом этапе не поддерживается)
+filter-AAAA
+
+# Журнал DNS для VictoriaLogs (хранение 30 дней задаёт команда мониторинга)
+log-queries=extra
+log-facility={{ egress_log_dir }}/queries.log

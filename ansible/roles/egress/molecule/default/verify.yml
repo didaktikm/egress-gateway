@@ -1,0 +1,77 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Файлы конфигурации существуют
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: egress_files
+      loop:
+        - /etc/sysctl.d/90-egress.conf
+        - /opt/egress/etc/nftables.nft
+        - /opt/egress/bin/egress-routing
+        - /opt/egress/etc/dnsmasq-egress.conf
+        - /opt/egress/etc/direct-domains.conf
+        - /opt/egress/etc/supervisor.yaml
+        - /opt/egress/var/fail_open
+
+    - name: Все файлы на месте
+      ansible.builtin.assert:
+        that: egress_files.results | map(attribute='stat.exists') | list | select('equalto', false) | list | length == 0
+        fail_msg: "Не все файлы созданы"
+
+    - name: Юниты systemd записаны
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ item }}"
+      register: egress_units
+      loop:
+        - egress-ruleset.service
+        - egress-supervisor.service
+        - egress-ui.service
+        - egress-ripe-update.service
+        - egress-ripe-update.timer
+
+    - name: Юниты на месте
+      ansible.builtin.assert:
+        that: egress_units.results | map(attribute='stat.exists') | list | select('equalto', false) | list | length == 0
+        fail_msg: "Не все юниты записаны"
+
+    - name: Ruleset проходит проверку синтаксиса
+      ansible.builtin.command: nft -c -f /opt/egress/etc/nftables.nft
+      changed_when: false
+
+    - name: Таблица inet egress загружена
+      ansible.builtin.command: nft list table inet egress
+      changed_when: false
+
+    - name: Правило туннельного класса установлено
+      ansible.builtin.command: ip rule show
+      register: egress_rules
+      changed_when: false
+
+    - name: Проверить правило fwmark 0x1
+      ansible.builtin.assert:
+        that: "'lookup 100' in egress_rules.stdout"
+
+    - name: Скрипт маршрутизации исполняемый
+      ansible.builtin.stat:
+        path: /opt/egress/bin/egress-routing
+      register: egress_routing
+
+    - name: Проверить права скрипта
+      ansible.builtin.assert:
+        that: egress_routing.stat.mode == '0750'
+
+    - name: Пересылка IPv4 включена
+      ansible.builtin.slurp:
+        src: /proc/sys/net/ipv4/ip_forward
+      register: egress_ipf
+    - name: Проверить ip_forward
+      ansible.builtin.assert:
+        that: (egress_ipf.content | b64decode | trim) == '1'
+
+    - name: Конфиг dnsmasq проходит проверку
+      ansible.builtin.command: dnsmasq --test -C /opt/egress/etc/dnsmasq-egress.conf
+      changed_when: false

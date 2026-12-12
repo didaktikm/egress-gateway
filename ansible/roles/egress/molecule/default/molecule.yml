@@ -1,0 +1,57 @@
+---
+# Тест роли в контейнере Debian 12 с systemd. Запуск: molecule test
+# Проверяет: установку, шаблоны, синтаксис nftables, юниты, идемпотентность.
+# НЕ проверяет: реальный туннель, маршрутизацию через VPN, вход в AdGuard, Xray, RIPE-загрузку.
+dependency:
+  name: galaxy
+driver:
+  name: docker
+platforms:
+  - name: egress-debian12
+    image: geerlingguy/docker-debian12-ansible:latest
+    pre_build_image: true
+    command: /lib/systemd/systemd
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+provisioner:
+  name: ansible
+  config_options:
+    defaults:
+      roles_path: ${MOLECULE_PROJECT_DIRECTORY}/..
+  inventory:
+    group_vars:
+      all:
+        egress_download_binaries: false
+        egress_node_exporter_enabled: false
+        egress_app_present: false
+        egress_ui_enabled: false
+        egress_lan_ip: "127.0.0.1"
+        egress_corp_gateway: ""
+        egress_corp_pools: ["10.20.0.0/16"]
+        egress_corp_nets: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+        egress_dns_tunnel_upstream: "1.1.1.1"
+        egress_dns_ru_upstream: "77.88.8.8"
+        egress_dns_corp_upstream: "10.0.0.53"
+        egress_corp_zone: "corp.example"
+        egress_probe_host: "probe.vps.example"
+        egress_adguard_version: "0.0.0"
+        egress_adguard_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        egress_xray_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - dependency
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

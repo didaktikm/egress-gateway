@@ -1,0 +1,22 @@
+[Unit]
+Description=Egress UI (веб-интерфейс администратора)
+After=egress-supervisor.service network-online.target
+Wants=egress-supervisor.service
+
+[Service]
+Type=simple
+User={{ egress_user }}
+Group={{ egress_group }}
+WorkingDirectory={{ egress_app_dir }}
+EnvironmentFile={{ egress_config_dir }}/ui.env
+ExecStart={{ egress_venv_dir }}/bin/uvicorn egress_ui.app:app --host 127.0.0.1 --port {{ egress_ui_port }} --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths={{ egress_state_dir }} {{ egress_run_dir }}
+
+[Install]
+WantedBy=multi-user.target

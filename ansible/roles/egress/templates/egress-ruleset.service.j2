@@ -1,0 +1,15 @@
+[Unit]
+Description=Egress: nftables и policy routing
+After=network-online.target
+Wants=network-online.target
+Before=dnsmasq.service egress-supervisor.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f {{ egress_config_dir }}/nftables.nft
+ExecStart={{ egress_bin_dir }}/egress-routing init
+ExecStop={{ egress_bin_dir }}/egress-routing down
+
+[Install]
+WantedBy=multi-user.target

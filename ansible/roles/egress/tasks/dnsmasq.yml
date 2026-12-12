@@ -1,0 +1,27 @@
+---
+- name: Конфиг dnsmasq (базовый)
+  ansible.builtin.template:
+    src: dnsmasq-egress.conf.j2
+    dest: "{{ egress_config_dir }}/dnsmasq-egress.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "dnsmasq --test -C %s"
+  notify: Restart dnsmasq
+
+- name: Файл прямых доменов (ведёт UI, Ansible его не перезаписывает)
+  ansible.builtin.copy:
+    dest: "{{ egress_config_dir }}/direct-domains.conf"
+    content: "# Управляется UI. Пустой файл — пока нет прямых доменов\n"
+    force: false
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart dnsmasq
+
+- name: Подключить конфиг egress из /opt/egress (единственная правка системного файла dnsmasq)
+  ansible.builtin.lineinfile:
+    path: /etc/dnsmasq.conf
+    regexp: '^conf-file=.*dnsmasq-egress\.conf$'
+    line: 'conf-file={{ egress_config_dir }}/dnsmasq-egress.conf'
+  notify: Restart dnsmasq

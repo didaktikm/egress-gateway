@@ -1,0 +1,25 @@
+---
+- name: Скрипт маршрутизации (policy routing)
+  ansible.builtin.template:
+    src: egress-routing.sh.j2
+    dest: "{{ egress_bin_dir }}/egress-routing"
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Ruleset nftables
+  ansible.builtin.template:
+    src: nftables-egress.nft.j2
+    dest: "{{ egress_config_dir }}/nftables.nft"
+    owner: root
+    group: root
+    mode: "0640"
+  register: egress_ruleset
+
+- name: Проверка синтаксиса ruleset до применения
+  ansible.builtin.command: "nft -c -f {{ egress_config_dir }}/nftables.nft"
+  changed_when: false
+
+- name: Наборы для RIPE-базы и прямых доменов создаются при первом запуске
+  ansible.builtin.debug:
+    msg: "Наборы ru4 и direct_dyn4 наполняет egress-ripe-update и dnsmasq; роль их не трогает"

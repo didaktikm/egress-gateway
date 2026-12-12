@@ -1,0 +1,81 @@
+---
+# ---- Режимы ----
+egress_download_binaries: true        # false в molecule: без скачивания AdGuard CLI и Xray
+egress_xray_enabled: false            # релиз 2: резервный канал Xray
+egress_fixed_exit_enabled: false      # релиз 2: фиксированный выход (класс 0x2)
+egress_ui_enabled: true
+egress_fail_open_default: true        # стартовое значение; дальше переключает supervisor из UI
+
+# ---- Архитектура ----
+# На Apple Silicon контейнер molecule работает как aarch64.
+# AdGuard CLI называет архитектуры x86_64 / aarch64. Xray — amd64 / arm64-v8a.
+egress_xray_arch: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else 'arm64-v8a' }}"
+
+# ---- Пользователи и каталоги ----
+# Всё, что ставит и пишет egress, лежит в одном корне /opt/egress.
+# Исключения, которые диктует ОС: юниты systemd (/etc/systemd/system), sysctl (/etc/sysctl.d),
+# строка include в /etc/dnsmasq.conf. Они ссылаются на /opt/egress.
+egress_user: egress
+egress_group: egress
+egress_root: /opt/egress
+egress_app_dir: "{{ egress_root }}/app"           # код приложения и requirements.lock
+egress_venv_dir: "{{ egress_root }}/venv"
+egress_bin_dir: "{{ egress_root }}/bin"           # adguardvpn-cli, xray, egress-routing
+egress_config_dir: "{{ egress_root }}/etc"        # nftables.nft, supervisor.yaml, ui.env, direct-domains.conf
+egress_state_dir: "{{ egress_root }}/var"         # состояние, конфиг AdGuard CLI, SQLite, RIPE-кэш
+egress_run_dir: "{{ egress_root }}/run"
+egress_log_dir: "{{ egress_root }}/log"           # журнал DNS
+egress_tmp_dir: "{{ egress_root }}/tmp"           # загрузки релизов до проверки и установки
+egress_socket_path: "{{ egress_run_dir }}/core.sock"
+egress_python_bin: python3
+egress_core_user: root                # решение: AdGuard CLI работает от root, ограничения через systemd
+
+# ---- Пакеты Debian ----
+egress_apt_packages:
+  - dnsmasq
+  - nftables
+  - iproute2
+  - python3-venv
+  - python3-pip
+  - curl
+  - ca-certificates
+  - unzip
+  - prometheus-node-exporter
+
+# ---- Сеть ----
+egress_tun_adguard: tun0
+egress_tun_xray: tun1
+egress_tun_fixed: tun2
+egress_fwmark_tunnel: "0x1"
+egress_fwmark_fixed: "0x2"
+egress_table_tunnel: 100
+egress_table_fixed: 200
+egress_rule_pref_tunnel: 1000
+egress_rule_pref_unreachable: 1001
+egress_mtu_tunnel: 1280
+egress_ru_fetch_url: "https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-extended-latest"
+
+# ---- Наблюдаемость ----
+egress_node_exporter_port: 9100
+egress_metrics_port: 9101
+egress_ui_port: 8080                  # слушает только 127.0.0.1, наружу через reverse proxy
+
+# ---- Значения, которые должны прийти из vault / inventory ----
+egress_adguard_sha256: "{{ vault_adguard_sha256 | default('') }}"
+egress_xray_sha256: "{{ vault_xray_sha256 | default('') }}"
+egress_oidc_client_secret: "{{ vault_oidc_client_secret | default('') }}"
+egress_session_secret: "{{ vault_session_secret | default('') }}"
+egress_oidc_issuer: "https://keycloak.corp.example/realms/corp"
+egress_oidc_client_id: "egress-ui"
+egress_admin_group: "egress-admins"
+
+# ---- Интерфейсы и адреса хоста (задаются в inventory под конкретную ВМ) ----
+egress_wan_if: "eth0"                 # выход в интернет (uplink)
+egress_lan_ip: "10.0.0.2"             # адрес шлюза, на котором слушает dnsmasq для клиентов контура
+egress_corp_gateway: "10.0.0.1"       # маршрутизатор корпоративного VPN; обратный маршрут к пулам
+
+# ---- Приложение ----
+# Пока код приложения не выложен, юниты приложения пишем, но не запускаем.
+egress_app_present: false
+egress_node_exporter_enabled: true
+egress_app_dir_has_lock: false

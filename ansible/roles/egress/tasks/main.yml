@@ -1,0 +1,42 @@
+---
+- name: Проверки входных данных
+  ansible.builtin.include_tasks: preflight.yml
+  tags: [always]
+
+- name: Пакеты Debian
+  ansible.builtin.include_tasks: packages.yml
+  tags: [packages]
+
+- name: Пользователь и каталоги
+  ansible.builtin.include_tasks: users.yml
+  tags: [users]
+
+- name: Sysctl
+  ansible.builtin.include_tasks: sysctl.yml
+  tags: [network]
+
+- name: Ruleset (nftables) и policy routing
+  ansible.builtin.include_tasks: network.yml
+  tags: [network]
+
+- name: Python-venv приложения
+  ansible.builtin.include_tasks: python.yml
+  when: egress_app_present | bool
+  tags: [app]
+
+- name: Бинарники AdGuard CLI и Xray
+  ansible.builtin.include_tasks: binaries.yml
+  when: egress_download_binaries | bool
+  tags: [binaries]
+
+- name: Настроить dnsmasq
+  ansible.builtin.include_tasks: dnsmasq.yml
+  tags: [dns]
+
+- name: Юниты systemd и конфиги приложения
+  ansible.builtin.include_tasks: services.yml
+  tags: [services]
+
+- name: Проверки после развёртывания
+  ansible.builtin.include_tasks: verify.yml
+  tags: [verify]

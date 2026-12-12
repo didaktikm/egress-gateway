@@ -1,0 +1,84 @@
+---
+- name: Файл состояния fail-open (создаётся только один раз, дальше владеет supervisor)
+  ansible.builtin.copy:
+    dest: "{{ egress_state_dir }}/fail_open"
+    content: "{{ 'on' if egress_fail_open_default | bool else 'off' }}\n"
+    force: false
+    owner: "{{ egress_user }}"
+    group: "{{ egress_group }}"
+    mode: "0640"
+
+- name: Конфиг supervisor (создаётся один раз, дальше правит UI)
+  ansible.builtin.template:
+    src: supervisor.yaml.j2
+    dest: "{{ egress_config_dir }}/supervisor.yaml"
+    force: false
+    owner: root
+    group: "{{ egress_group }}"
+    mode: "0640"
+
+- name: Юниты systemd
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: egress-ruleset.service.j2, dest: egress-ruleset.service }
+    - { src: egress-supervisor.service.j2, dest: egress-supervisor.service }
+    - { src: egress-ui.service.j2, dest: egress-ui.service }
+    - { src: egress-ripe-update.service.j2, dest: egress-ripe-update.service }
+    - { src: egress-ripe-update.timer.j2, dest: egress-ripe-update.timer }
+    - { src: egress-xray.service.j2, dest: egress-xray.service }
+  when: >
+    item.dest not in ['egress-xray.service'] or egress_xray_enabled | bool
+  notify: Reload systemd
+
+- name: Конфиг UI (секреты из vault, файл 0640 root:egress)
+  ansible.builtin.template:
+    src: ui.env.j2
+    dest: "{{ egress_config_dir }}/ui.env"
+    owner: root
+    group: "{{ egress_group }}"
+    mode: "0640"
+  no_log: true
+  when: egress_ui_enabled | bool
+  notify: Restart egress-ui
+
+- name: Включить и запустить ruleset (раньше клиентов и dnsmasq)
+  ansible.builtin.systemd:
+    name: egress-ruleset
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Включить сервисы приложения (запуск — только когда приложение выложено)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: "{{ 'started' if egress_app_present | bool else 'stopped' }}"
+  loop:
+    - egress-supervisor
+    - egress-ripe-update.timer
+  when: egress_app_present | bool or item != 'egress-supervisor'
+
+- name: Включить UI
+  ansible.builtin.systemd:
+    name: egress-ui
+    enabled: "{{ egress_ui_enabled | bool }}"
+    state: "{{ 'started' if (egress_ui_enabled | bool and egress_app_present | bool) else 'stopped' }}"
+  when: egress_ui_enabled | bool
+
+- name: Включить dnsmasq
+  ansible.builtin.systemd:
+    name: dnsmasq
+    enabled: true
+    state: started
+
+- name: Node exporter
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started
+  when: egress_node_exporter_enabled | bool

@@ -1,0 +1,52 @@
+---
+- name: AdGuard VPN CLI из официального релиза
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/AdguardTeam/AdGuardVPNCLI/releases/download/v{{ egress_adguard_version }}/
+      adguardvpn-cli-{{ egress_adguard_version }}-linux-{{ ansible_facts['architecture'] }}.tar.gz
+    dest: "{{ egress_tmp_dir }}/adguardvpn-cli.tar.gz"
+    checksum: "sha256:{{ egress_adguard_sha256 }}"
+    mode: "0644"
+
+- name: Распаковать AdGuard VPN CLI во временный каталог
+  ansible.builtin.file:
+    path: "{{ egress_tmp_dir }}/adguardvpn-cli-unpack"
+    state: "{{ item }}"
+    mode: "0755"
+  loop: [absent, directory]
+
+- name: Распаковать архив (структура архива не контракт, ищем бинарник по имени)
+  ansible.builtin.unarchive:
+    src: "{{ egress_tmp_dir }}/adguardvpn-cli.tar.gz"
+    dest: "{{ egress_tmp_dir }}/adguardvpn-cli-unpack"
+    remote_src: true
+
+- name: Установить adguardvpn-cli
+  ansible.builtin.shell: |
+    set -euo pipefail
+    bin="$(find "{{ egress_tmp_dir }}/adguardvpn-cli-unpack" -type f -name adguardvpn-cli | head -n 1)"
+    test -n "$bin"
+    install -m 0755 "$bin" "{{ egress_bin_dir }}/adguardvpn-cli"
+  args:
+    executable: /bin/bash
+  changed_when: true
+
+- name: Xray-core (только релиз 2)
+  when: egress_xray_enabled | bool
+  block:
+    - name: Скачать Xray-core
+      ansible.builtin.get_url:
+        url: "https://github.com/XTLS/Xray-core/releases/download/{{ egress_xray_version }}/Xray-linux-{{ egress_xray_arch }}.zip"
+        dest: "{{ egress_tmp_dir }}/xray.zip"
+        checksum: "sha256:{{ egress_xray_sha256 }}"
+        mode: "0644"
+
+    - name: Распаковать Xray-core
+      ansible.builtin.unarchive:
+        src: "{{ egress_tmp_dir }}/xray.zip"
+        dest: "{{ egress_bin_dir }}"
+        remote_src: true
+        include: ["xray"]
+        extra_opts: ["-j"]
+      args:
+        creates: "{{ egress_bin_dir }}/xray"

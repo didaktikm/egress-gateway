@@ -1,0 +1,74 @@
+---
+# Проверки после развёртывания. Запускаются на каждой ВМ: ansible-playbook site.yml --tags verify
+
+- name: Пересылка IPv4 включена
+  ansible.builtin.slurp:
+    src: /proc/sys/net/ipv4/ip_forward
+  register: egress_ip_forward
+
+- name: Проверить ip_forward
+  ansible.builtin.assert:
+    that: (egress_ip_forward.content | b64decode | trim) == '1'
+    fail_msg: "net.ipv4.ip_forward не равен 1"
+
+- name: Ruleset nftables загружен
+  ansible.builtin.command: nft list table inet egress
+  changed_when: false
+  register: egress_nft_list
+
+- name: Таблица inet egress есть
+  ansible.builtin.assert:
+    that: egress_nft_list.rc == 0
+    fail_msg: "Таблица inet egress не загружена"
+
+- name: Правила policy routing
+  ansible.builtin.command: ip rule show
+  changed_when: false
+  register: egress_ip_rules
+
+- name: Правило туннельного класса на месте
+  ansible.builtin.assert:
+    that: "('lookup ' ~ egress_table_tunnel) in egress_ip_rules.stdout"
+    fail_msg: "Нет правила fwmark {{ egress_fwmark_tunnel }} → таблица {{ egress_table_tunnel }}"
+
+- name: Состояние fail-open согласовано с правилами
+  block:
+    - name: Прочитать файл состояния
+      ansible.builtin.slurp:
+        src: "{{ egress_state_dir }}/fail_open"
+      register: egress_fail_open_raw
+
+    - name: Проверить соответствие
+      ansible.builtin.assert:
+        that:
+          - >-
+            (egress_fail_open_raw.content | b64decode | trim == 'off')
+            == ('unreachable' in egress_ip_rules.stdout)
+        fail_msg: "fail_open={{ egress_fail_open_raw.content | b64decode | trim }}, но правило unreachable не соответствует"
+
+- name: Собрать состояние сервисов
+  ansible.builtin.service_facts:
+
+- name: Ruleset и dnsmasq активны
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.services['egress-ruleset.service'].state == 'running' or ansible_facts.services['egress-ruleset.service'].state == 'active'
+      - ansible_facts.services['dnsmasq.service'].state == 'running'
+    fail_msg: "egress-ruleset или dnsmasq не активны"
+
+- name: Приложение отвечает (только когда выложено)
+  when: egress_app_present | bool and egress_ui_enabled | bool
+  block:
+    - name: Супервизор активен
+      ansible.builtin.assert:
+        that: ansible_facts.services['egress-supervisor.service'].state == 'running'
+        fail_msg: "egress-supervisor не запущен"
+
+    - name: UI отвечает на /healthz
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ egress_ui_port }}/healthz"
+        status_code: 200
+      register: egress_ui_health
+      retries: 5
+      delay: 3
+      until: egress_ui_health.status == 200

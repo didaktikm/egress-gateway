@@ -1,0 +1,33 @@
+# Начальный конфиг supervisor. Дальше правится из UI; Ansible его не перезаписывает.
+locations:
+  preferred: [Helsinki, Frankfurt, Amsterdam, Warsaw, Stockholm, Paris]
+liveness:
+  interval: 30s
+  fail_threshold: 2
+probe:
+  interval: 5m
+  target: "https://{{ egress_probe_host }}/10mb.bin"
+  ip_endpoint: "https://{{ egress_probe_host }}/ip"
+  size_mb: 10
+  ping_count: 20
+thresholds:
+  min_mbps: 20
+  max_rtt_ms: 250
+  max_loss_pct: 5
+  degrade_window: { bad: 3, of: 4 }
+  recover_good: 3
+failover:
+  fail_open: {{ 'true' if egress_fail_open_default | bool else 'false' }}
+switching:
+  verify_timeout: 60s
+  cooldown_degraded: 30m
+  max_per_hour: 3
+  blacklist_ttl: 6h
+  failed_retry: 15m
+pin:
+  max_duration: 24h
+paths:
+  state_dir: {{ egress_state_dir }}
+  socket: {{ egress_socket_path }}
+  fail_open_file: {{ egress_state_dir }}/fail_open
+  direct_domains: {{ egress_config_dir }}/direct-domains.conf

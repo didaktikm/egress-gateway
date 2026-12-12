@@ -1,0 +1,9 @@
+---
+- name: Параметры ядра для шлюза
+  ansible.builtin.template:
+    src: sysctl-egress.conf.j2
+    dest: /etc/sysctl.d/90-egress.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload sysctl

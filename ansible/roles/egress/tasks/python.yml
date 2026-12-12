@@ -1,0 +1,20 @@
+---
+- name: Каталог venv
+  ansible.builtin.file:
+    path: "{{ egress_venv_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Создать venv приложения
+  ansible.builtin.command: "{{ egress_python_bin }} -m venv {{ egress_venv_dir }}"
+  args:
+    creates: "{{ egress_venv_dir }}/bin/python"
+
+- name: Зависимости из внутреннего зеркала PyPI (lock-файл приложения)
+  ansible.builtin.pip:
+    requirements: "{{ egress_app_dir }}/requirements.lock"
+    virtualenv: "{{ egress_venv_dir }}"
+    extra_args: "--index-url {{ egress_pip_index_url }}"
+  when: egress_app_dir_has_lock | default(false) | bool

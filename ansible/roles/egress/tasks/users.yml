@@ -1,0 +1,31 @@
+---
+- name: Группа сервиса
+  ansible.builtin.group:
+    name: "{{ egress_group }}"
+    system: true
+
+- name: Пользователь сервиса (без входа)
+  ansible.builtin.user:
+    name: "{{ egress_user }}"
+    group: "{{ egress_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ egress_state_dir }}"
+    create_home: false
+
+- name: Каталоги
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - { path: "{{ egress_root }}" }
+    - { path: "{{ egress_app_dir }}" }
+    - { path: "{{ egress_bin_dir }}" }
+    - { path: "{{ egress_config_dir }}", owner: "root", group: "{{ egress_group }}", mode: "0750" }
+    - { path: "{{ egress_state_dir }}", owner: "{{ egress_user }}", group: "{{ egress_group }}", mode: "0750" }
+    - { path: "{{ egress_run_dir }}", owner: "{{ egress_user }}", group: "{{ egress_group }}", mode: "0750" }
+    - { path: "{{ egress_log_dir }}", owner: "root", group: "root", mode: "0755" }
+    - { path: "{{ egress_tmp_dir }}", owner: "root", group: "root", mode: "0700" }

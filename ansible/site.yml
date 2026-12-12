@@ -1,0 +1,5 @@
+---
+- name: Egress-шлюз
+  hosts: egress_gateways
+  roles:
+    - role: egress

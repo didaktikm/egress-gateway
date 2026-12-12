@@ -1,0 +1,17 @@
+---
+- name: Обновить кэш apt
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Установить пакеты
+  ansible.builtin.apt:
+    name: "{{ egress_apt_packages }}"
+    state: present
+
+- name: Отключить systemd-resolved на 53 порту (dnsmasq слушает на шлюзе)
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/resolved.conf
+    regexp: '^#?DNSStubListener='
+    line: 'DNSStubListener=no'
+  notify: Reload systemd

@@ -1,0 +1,19 @@
+---
+# Значения стенда. Секреты здесь не хранятся: см. vault.yml.example.
+
+egress_adguard_version: ""              # ОБЯЗАТЕЛЬНО: зафиксировать версию из релизов AdGuardVPNCLI (тег vX.Y.Z)
+egress_xray_version: "v25.1.1"           # зафиксированная версия Xray-core, уточнить при спайке
+egress_pip_index_url: "https://pypi.corp.example/simple"   # внутреннее зеркало PyPI
+
+egress_corp_pools:                       # пулы корпоративного VPN, которые проходят через шлюз
+  - 10.20.0.0/16
+egress_corp_nets:                        # корпоративные подсети, идут напрямую
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+egress_dns_tunnel_upstream: "1.1.1.1"    # публичный резолвер, запросы через туннель
+egress_dns_ru_upstream: "77.88.8.8"      # российский резолвер, запросы напрямую
+egress_dns_corp_upstream: "10.0.0.53"    # корпоративный DNS
+egress_corp_zone: "corp.example"
+egress_probe_host: "probe.vps.example"   # внешний VPS для проб, IP задаётся в vault/vars
+egress_probe_ip: "203.0.113.50"

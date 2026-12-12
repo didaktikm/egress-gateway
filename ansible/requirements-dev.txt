@@ -1,0 +1,5 @@
+# Для тестов роли. Полный пакет ansible нужен Molecule: в нём community.docker.
+ansible>=11,<13
+ansible-lint
+molecule>=6
+molecule-plugins[docker]

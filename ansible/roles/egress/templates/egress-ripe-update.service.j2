@@ -1,0 +1,11 @@
+[Unit]
+Description=Egress: обновление RIPE-базы российских префиксов
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={{ egress_venv_dir }}/bin/python -m egress_core.ripe --url {{ egress_ru_fetch_url }} --set ru4 --max-age-days 3
+User=root
+ProtectHome=yes
+PrivateTmp=yes

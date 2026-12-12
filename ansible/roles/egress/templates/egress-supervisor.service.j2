@@ -1,0 +1,28 @@
+[Unit]
+Description=Egress supervisor (туннели, пробы, переключение)
+After=egress-ruleset.service network-online.target
+Requires=egress-ruleset.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ egress_core_user }}
+Group={{ egress_group }}
+# AdGuard CLI хранит конфиг в HOME; задаём каталог состояния, а не /root (ProtectHome=yes)
+Environment=HOME={{ egress_state_dir }}
+Environment=XDG_CONFIG_HOME={{ egress_state_dir }}/config
+ExecStart={{ egress_venv_dir }}/bin/python -m egress_core --config {{ egress_config_dir }}/supervisor.yaml
+Restart=on-failure
+RestartSec=5
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_KILL
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths={{ egress_state_dir }} {{ egress_run_dir }} {{ egress_config_dir }}
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+
+[Install]
+WantedBy=multi-user.target

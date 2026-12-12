@@ -1,0 +1,28 @@
+---
+- name: Debian 12 или новее
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Debian'
+      - ansible_facts['distribution_major_version'] | int >= 12
+    fail_msg: "Роль рассчитана на Debian 12+"
+
+- name: Обязательные переменные сети заданы
+  ansible.builtin.assert:
+    that:
+      - egress_corp_pools | length > 0
+      - egress_corp_nets | length > 0
+      - egress_dns_tunnel_upstream | length > 0
+      - egress_dns_ru_upstream | length > 0
+      - egress_dns_corp_upstream | length > 0
+      - egress_corp_zone | length > 0
+      - egress_probe_host | length > 0
+    fail_msg: "Не заданы переменные сети (egress_corp_pools, egress_dns_*, egress_probe_host и др.) — см. inventories"
+
+- name: Контрольные суммы заданы (если скачиваем бинарники)
+  ansible.builtin.assert:
+    that:
+      - egress_adguard_version | length > 0
+      - egress_adguard_sha256 | length == 64
+      - egress_xray_sha256 | length == 64 or not egress_xray_enabled
+    fail_msg: "Задайте egress_adguard_version и суммы в vault.yml (vault_adguard_sha256, vault_xray_sha256)"
+  when: egress_download_binaries | bool
