@@ -52,7 +52,8 @@
 - name: Ruleset и dnsmasq активны
   ansible.builtin.assert:
     that:
-      - ansible_facts.services['egress-ruleset.service'].state == 'running' or ansible_facts.services['egress-ruleset.service'].state == 'active'
+      # oneshot с RemainAfterExit=yes после успешного запуска имеет состояние 'exited'
+      - ansible_facts.services['egress-ruleset.service'].state in ['exited', 'active', 'running']
       - ansible_facts.services['dnsmasq.service'].state == 'running'
     fail_msg: "egress-ruleset или dnsmasq не активны"
 
